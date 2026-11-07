@@ -1,5 +1,6 @@
 <div align="center">
 
+<img src="public/entryatlas-logo.jpeg" alt="EntryAtlas campus atlas logo" width="112" />
 
 # EntryAtlas
 
@@ -25,45 +26,52 @@ A campus entrance guide designed to help visitors, especially disabled visitors,
 
 ## App preview
 
-![EntryAtlas directory with the North Library profile and entrance information](images1.png)
+![EntryAtlas directory with the North Library profile and entrance information](docs/entryatlas-app-preview.png)
 
 *The campus, building images, and entrance statuses shown here are fictional demonstration content.*
 
-![North Library after demo review, with Step-free access reported and the reviewer inbox visible](images2.png)
+![North Library after demo review, with Step-free access reported and the reviewer inbox visible](docs/entryatlas-review-state.png)
 
 *After demo review: the accepted Step-free access report is shown as Reported; the inbox also shows a rejected report.*
 ## Visitor workflow
 
-1. **Find a building** by searching the directory.
-2. **Review entrance details** and the evidence status for each access feature.
-3. **Suggest a correction** for a particular entrance and feature. It stays pending and does not change the displayed status yet.
-4. **Review the report** in the demo inbox. Accepting it changes an unknown detail to **Reported**, not **Verified**.
+1. **Create an account or sign in** with Supabase Auth.
+2. **Find a building** by searching the directory.
+3. **Review entrance details** and the evidence status for each access feature.
+4. **Suggest a correction** for a particular entrance and feature. It stays pending and does not change the displayed status yet.
+5. **Review the report.** An assigned reviewer can publish it as **Reported**, independently mark it **Verified**, or reject it from the separate reviewer inbox.
 
 ## Features
 
 | Area | What the prototype does |
 |---|---|
-| **Building directory** | Search 10 fictional campus buildings and open a building profile. |
-| **Access information** | Review entrance details with **Verified**, **Reported**, or **Unknown** evidence labels. Unknown means that usable information has not been recorded; it does not mean “No.” |
+| **Accounts** | Sign up and sign in using Supabase Auth. Email confirmation follows the Supabase project setting. |
+| **Building directory** | Search 10 fictional campus buildings and open a building profile after signing in. |
+| **Access information** | Review each entrance feature's value (**Present**, **Not present**, **Limited**, or **Unknown**) separately from its evidence status (**Reported**, **Verified**, or **Unknown**). |
 | **Access needs** | Select common needs such as step-free access, automatic doors, stairs, ramps, handrails, lift access, tactile wayfinding, and audio information to surface corresponding recorded details. |
-| **Corrections** | Submit a note about a building entrance or access feature. New notes enter the local demo inbox as pending and do not immediately change the displayed status. |
-| **Demo review** | Accept or reject pending notes. Only after acceptance does an unknown detail change to **Reported** in this browser; acceptance does not verify the observation. |
+| **Corrections** | Submit an entrance-specific observation with a suggested value, details, source description, and optional source link. |
+| **Review workflow** | Reports enter a shared pending queue. Reviewers can publish them as **Reported**, independently mark them **Verified**, or reject them. |
+| **Evidence dates** | Show the date an observation was reported, the date a reviewer checked it, and its information source when available. |
 | **Illustrative imagery** | View building images to help distinguish profiles. Images are illustrative and are not evidence about a real entrance. |
+| **Display preferences** | Switch between light and dark themes and adjust page zoom. Preferences are saved in the current browser. |
 | **Responsive interface** | Use the directory on desktop or smaller screens, with keyboard focus indicators and reduced-motion support. |
 
 ## Architecture
 
-EntryAtlas is currently a **frontend-only prototype**. Building records are defined in TypeScript source, and correction reports and reviewer decisions are saved in the current browser's `localStorage`.
+EntryAtlas uses **Supabase Auth** for visitor accounts and a **Supabase Postgres database** for buildings, entrances, access observations, correction reports, and reviewer decisions. Signed-in users can browse the directory and submit pending reports. Reviewers can open the inbox only when their account has been assigned a reviewer role. The app requires Supabase configuration for account access and shared directory features.
 
 ```mermaid
 flowchart LR
   Visitor["Visitor"] --> UI["React + TypeScript interface"]
-  UI --> Directory["Fictional building data<br/>src/data/buildings.ts"]
-  UI --> Storage["Browser localStorage<br/>pending reports and demo decisions"]
-  Editor["Demo reviewer"] --> UI
+  Visitor --> Auth["Supabase Auth"]
+  UI --> Directory["Shared entrance and feature records"]
+  UI --> Reports["Pending correction reports"]
+  Reviewer["Authorized reviewer"] --> Auth
+  Auth --> Review["Reported / Verified / Rejected decision"]
+  Review --> Directory
 ```
 
-There is no application server or shared database. Data saved in one browser is not available to other visitors or reviewers.
+Accepting a report as **Reported** updates the shared feature record without claiming an independent check. Marking it **Verified** records the reviewer and check date. **Unknown** stays distinct from **Not present**.
 
 ## Technology stack
 
@@ -73,12 +81,15 @@ There is no application server or shared database. Data saved in one browser is 
 | Development and build | Vite 8 |
 | Styling | CSS |
 | Icons | Tabler Icons |
-| Demo report storage | Browser `localStorage` |
+| Accounts and reviewer authentication | Supabase Auth |
+| Shared database and updates | Supabase Postgres and Realtime |
 | Package manager | pnpm |
 
 ## Run locally
 
 **Requirements:** Node.js and pnpm. The repository declares pnpm `11.25.0` as its package manager.
+
+Copy `.env.example` to `.env.local` and add the Supabase project URL and publishable key. `.env.local` is ignored by Git. Never put a Supabase secret or service role key in frontend environment variables.
 
 ```bash
 pnpm install
@@ -92,45 +103,76 @@ pnpm build
 pnpm preview
 ```
 
+## Supabase setup
+
+The current EntryAtlas project uses a Supabase project. The database schema and fictional seed records are in `supabase/setup.sql`. For a fresh database, run that file once in the Supabase SQL Editor.
+
+1. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`.
+2. In Supabase **Integrations → Data API**, expose `buildings`, `entrances`, `entrance_features`, and `correction_reports`, plus the `is_entryatlas_reviewer` and `review_correction` functions. The SQL setup enables row-level security and grants only the required operations.
+3. In **Authentication → URL Configuration**, add the local and deployed app URLs to the redirect allow list.
+4. In **Authentication → Sign In / Providers → Email**, choose whether to require email confirmation. Disabling confirmation allows sign-in without proving email ownership.
+5. In **Authentication → Users**, create a reviewer account. Then add that account to `public.reviewer_roles` from the SQL Editor:
+
+   ```sql
+   insert into public.reviewer_roles (user_id)
+   select id from auth.users where email = 'reviewer@example.com'
+   on conflict (user_id) do nothing;
+   ```
+
+   Replace the example email with the reviewer account's email. Only people assigned in `reviewer_roles` can access the inbox.
+
+The setup SQL seeds fictional content only. It does not contain surveyed campus access data.
+
 ## Data, privacy, and limitations
 
 - The campus and its building records are fictional demonstration data.
-- Reports and review decisions are stored in browser `localStorage`. They are local to that browser, editable by its user, and removed if that storage is cleared.
-- There is no sign-in, shared moderation service, server-side access control, or production backend.
-- Accepting a report labels a detail **Reported**. It does not independently confirm or verify the report.
-- The prototype does not provide accessible-route planning, live lift or entrance outage data, or guarantees about safety or usability.
+- Visitor accounts are managed by Supabase Auth. The browser app does not save passwords as readable text.
+- Reports and review decisions are stored in the shared Supabase database.
+- Public submissions are pending until a reviewer acts. Accepting a report labels a detail **Reported**; it does not independently confirm the observation.
+- Only signed-in reviewers assigned in the database can view or change the shared report queue. Reviewer tools are on a separate page.
+- The prototype does not include campus data collection, anti-spam controls, accessible-route planning, or live lift and entrance outage data.
+- It does not guarantee that an entrance or route is safe or usable for a particular visitor.
 - Illustrations and sample records must not be used to make decisions about a real campus visit.
 
 ## Project status
 
-The current goal is to demonstrate how visitors might find entrance information and how a correction could be reviewed. Before use on a real campus, EntryAtlas would need a real, maintained data source; secure, shared review tools; clear observation dates and evidence; and accessibility evaluation with disabled visitors.
+The current goal is to demonstrate how visitors might find entrance information and how a correction could be reviewed. The shared data service and reviewer workflow are implemented, but the campus records remain fictional and unsurveyed. A real campus pilot would need verified entrance data, clear update ownership, anti-spam controls, and accessibility evaluation with disabled visitors.
 
 | Stage | Status |
 |---|---|
+| Email sign-up and sign-in | Implemented with Supabase Auth |
 | Search and browse fictional building profiles | Implemented |
 | Display entrance feature evidence labels | Implemented as demonstration content |
-| Submit and review corrections in one browser | Implemented as a local demo flow |
-| Shared backend, authentication, and reviewer permissions | Not implemented |
+| Submit and review shared corrections | Implemented with Supabase |
+| Reviewer authentication and role checks | Implemented; reviewer accounts must be assigned in Supabase |
+| Dark mode and page zoom controls | Implemented; preferences are saved in the browser |
 | Surveyed campus information and update ownership | Not implemented |
 | Real-world accessibility evaluation and pilot | Not implemented |
 
 ## Project structure
 
 ```text
-images1.png                  Main app preview
-images2.png                  Review-state screenshot
+.env.example                Supabase browser configuration template
 src/
-  App.tsx                    Main directory, building profile, and demo review flow
+  App.tsx                    Directory, account routing, and reviewer workflow
   components/
+    AppearanceControls.tsx   Theme and page zoom controls
+    AuthPage.tsx              Sign-in and sign-up screens
     FeatureReportForm.tsx    Visitor correction form
     NeedsSelector.tsx        Access-need controls
   data/
     buildings.ts             Fictional campus and building records
+  lib/
+    database.types.ts        Types generated from the Supabase schema
+    entryAtlasData.ts        Shared directory, reports, reviewer login, and review actions
+    supabaseClient.ts        Supabase browser client
   styles.css                 Application styles and responsive behavior
 public/
   images/                    Illustrative building images
   entryatlas-logo.jpeg       Project logo
   manus-routes.json          Preview route configuration
+supabase/
+  setup.sql                  Tables, access rules, review workflow, and sample records
 docs/
 ```
 
@@ -141,14 +183,6 @@ pnpm build
 ```
 
 This runs the TypeScript check and creates the production bundle in `dist/`.
-
-
-
-
-
-
-
-
 
 
 
