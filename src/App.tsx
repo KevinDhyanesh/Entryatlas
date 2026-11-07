@@ -1,0 +1,783 @@
+import { useEffect, useState } from 'react'
+import { AppearanceControls } from './components/AppearanceControls'
+import { AuthPage, type AuthMode } from './components/AuthPage'
+import { FeatureReportForm, type FeatureReport } from './components/FeatureReportForm'
+import { NeedsSelector, type AccessNeed } from './components/NeedsSelector'
+import { demoBuildings, type DemoBuilding, type DemoFeature } from './data/buildings'
+import {
+  checkReviewerAccess,
+  loadReviewerReports,
+  loadSharedDirectory,
+  reviewSharedReport,
+  signOutReviewer,
+  submitSharedReport,
+  subscribeToSharedFeatureChanges,
+} from './lib/entryAtlasData'
+import { supabase, supabaseConfigured } from './lib/supabaseClient'
+import {
+  IconArrowRight,
+  IconBallBasketball,
+  IconBed,
+  IconBook,
+  IconBowlSpoon,
+  IconBuilding,
+  IconBuildingCommunity,
+  IconBuildingHospital,
+  IconDoor,
+  IconInfoCircle,
+  IconMicroscope,
+  IconPalette,
+  IconSearch,
+  IconTheater,
+  IconUsers,
+} from '@tabler/icons-react'
+import './styles.css'
+
+const needFeatureLabels: Record<AccessNeed, string> = {
+  stepFree: 'Step-free access',
+  steps: 'Steps or raised threshold',
+  ramp: 'Ramp',
+  handrail: 'Handrails',
+  lift: 'Lift access',
+  automaticDoor: 'Automatic door',
+  tactileWayfinding: 'Tactile wayfinding',
+  audioInformation: 'Audio information',
+}
+
+const buildingImages: Record<string, string> = {
+  'north-library': '/images/north-library.jpg',
+  'arts-hall': '/images/arts-hall.jpg',
+  'science-annex': '/images/student-union.jpg',
+  'science-center': '/images/science-center.jpg',
+  'health-center': '/images/health-center.jpg',
+  'cedar-commons': '/images/cedar-commons.jpg',
+  'west-auditorium': '/images/west-auditorium.jpg',
+  'east-residence': '/images/east-residence.jpg',
+  'athletics-pavilion': '/images/athletics-pavilion.jpg',
+  'student-services': '/images/student-services.jpg',
+}
+
+function getNeedEvidence(
+  building: DemoBuilding,
+  need: AccessNeed,
+) {
+  const featureLabel = needFeatureLabels[need]
+  const records = building.entrances.flatMap((entrance) =>
+    entrance.features.filter((feature) => feature.label === featureLabel),
+  )
+  const statuses = new Set(records.map((record) => record.status))
+
+  if (records.length === 0) return 'Unknown — no details recorded'
+
+  const hasVerified = statuses.has('verified')
+  const hasReported = statuses.has('reported')
+  const hasUnknown = statuses.has('unknown')
+
+  if (hasVerified && hasReported) return 'Mixed records — compare entrance details'
+  if (hasReported && hasUnknown) return 'Reported at some entrances; others unknown'
+  if (hasReported) return 'Reported — not yet checked'
+  if (hasVerified && hasUnknown) return 'Some checked information; other details unknown'
+  if (hasVerified) return 'Verified information recorded'
+
+  return 'Unknown — no reliable information'
+}
+
+function normalizeFeatureReport(value: unknown): FeatureReport | null {
+  if (typeof value !== 'object' || value === null) return null
+
+  const report = value as Record<string, unknown>
+  if (
+    typeof report.id !== 'string' ||
+    typeof report.buildingId !== 'string' ||
+    typeof report.entranceId !== 'string' ||
+    typeof report.featureLabel !== 'string' ||
+    typeof report.message !== 'string' ||
+    !['pending', 'accepted', 'reported', 'verified', 'rejected'].includes(String(report.reviewStatus))
+  ) return null
+
+  const featureKey = typeof report.featureKey === 'string'
+    ? report.featureKey
+    : report.featureLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  const oldStatus = String(report.reviewStatus)
+  return {
+    id: report.id,
+    buildingId: report.buildingId,
+    entranceId: report.entranceId,
+    featureKey,
+    featureLabel: report.featureLabel,
+    suggestedValue: ['yes', 'no', 'limited', 'unknown'].includes(String(report.suggestedValue))
+      ? report.suggestedValue as FeatureReport['suggestedValue']
+      : 'yes',
+    message: report.message,
+    sourceDescription: typeof report.sourceDescription === 'string' ? report.sourceDescription : null,
+    sourceUrl: typeof report.sourceUrl === 'string' ? report.sourceUrl : null,
+    reviewStatus: oldStatus === 'accepted' ? 'reported' : oldStatus as FeatureReport['reviewStatus'],
+    submittedAt: typeof report.submittedAt === 'string' ? report.submittedAt : new Date().toISOString(),
+    reviewedAt: typeof report.reviewedAt === 'string' ? report.reviewedAt : null,
+  }
+}
+
+function loadFeatureReports(): FeatureReport[] {
+  try {
+    const savedReports = window.localStorage.getItem('entryatlas-feature-reports')
+    if (!savedReports) return []
+
+    const parsedReports: unknown = JSON.parse(savedReports)
+    return Array.isArray(parsedReports)
+      ? parsedReports.map(normalizeFeatureReport).filter((report): report is FeatureReport => report !== null)
+      : []
+  } catch {
+    return []
+  }
+}
+
+function loadDisplayPreferences() {
+  try {
+    const storedZoom = Number(window.localStorage.getItem('entryatlas-zoom'))
+    return {
+      theme: window.localStorage.getItem('entryatlas-theme') === 'dark' ? 'dark' as const : 'light' as const,
+      zoom: Number.isFinite(storedZoom) && storedZoom >= 0.85 && storedZoom <= 1.2 ? storedZoom : 1,
+    }
+  } catch {
+    return { theme: 'light' as const, zoom: 1 }
+  }
+}
+
+function renderReports(
+  reports: FeatureReport[],
+  buildings: DemoBuilding[],
+  onReview: (reportId: string, decision: 'reported' | 'verified' | 'rejected') => Promise<void>,
+) {
+  if (reports.length === 0) return <p>No reports yet.</p>
+
+  return (
+    <ul className="review-report-list">
+      {reports.map((report) => {
+        const buildingName = buildings.find((building) => building.id === report.buildingId)?.name ?? 'Unknown building'
+        const entranceName = buildings
+          .find((building) => building.id === report.buildingId)
+          ?.entrances.find((entrance) => entrance.id === report.entranceId)?.label ?? 'Entrance'
+        const submittedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(report.submittedAt))
+        return (
+          <li className="review-report" key={report.id}>
+            <div>
+              <p className="review-report-title">{buildingName} · {entranceName} · {report.featureLabel}</p>
+              <p className="review-report-message">
+                Observation: {report.message} · Suggested value: {report.suggestedValue} · Submitted {submittedDate}
+              </p>
+              {report.sourceDescription && <p className="review-report-message">Source: {report.sourceDescription}</p>}
+              {report.sourceUrl && <p className="review-report-message"><a href={report.sourceUrl} target="_blank" rel="noreferrer">Open source link</a></p>}
+            {!report.sourceDescription && !report.sourceUrl && report.reviewStatus === 'pending' && (
+              <p className="review-report-message">Add a source description or link before this can be marked Verified.</p>
+            )}
+            </div>
+            <span className={`review-status review-status--${report.reviewStatus}`}>{report.reviewStatus}</span>
+            {report.reviewStatus === 'pending' && (
+              <div className="review-actions">
+                <button type="button" onClick={() => void onReview(report.id, 'reported')}>Accept as Reported</button>
+                <button type="button" disabled={!report.sourceDescription && !report.sourceUrl} onClick={() => void onReview(report.id, 'verified')}>Mark Verified</button>
+                <button type="button" onClick={() => void onReview(report.id, 'rejected')}>Reject report</button>
+              </div>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function App() {
+  const initialRoute = window.location.hash.replace(/^#\/?/, '')
+  const displayPreferences = loadDisplayPreferences()
+  const [route, setRoute] = useState(initialRoute || 'login')
+  const [authReady, setAuthReady] = useState(!supabaseConfigured)
+  const [authBusy, setAuthBusy] = useState(false)
+  const [authMessage, setAuthMessage] = useState('')
+  const [theme, setTheme] = useState<'light' | 'dark'>(displayPreferences.theme)
+  const [zoom, setZoom] = useState(displayPreferences.zoom)
+  const [searchText, setSearchText] = useState('')
+  const [buildings, setBuildings] = useState<DemoBuilding[]>(supabaseConfigured ? [] : demoBuildings)
+  const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(
+    demoBuildings[0]?.id ?? null,
+  )
+  const [selectedNeeds, setSelectedNeeds] = useState<AccessNeed[]>([])
+  const [featureReports, setFeatureReports] = useState<FeatureReport[]>(loadFeatureReports)
+  const [reviewerUser, setReviewerUser] = useState<{ id: string; email?: string } | null>(null)
+  const [reviewerAccess, setReviewerAccess] = useState(false)
+  const [reviewerMessage, setReviewerMessage] = useState('')
+  const [remoteLoading, setRemoteLoading] = useState(supabaseConfigured)
+  const [remoteError, setRemoteError] = useState('')
+
+  async function refreshSharedData() {
+    if (!supabaseConfigured) return
+    try {
+      const nextBuildings = await loadSharedDirectory()
+      setBuildings(nextBuildings)
+      setRemoteError('')
+    } catch (error) {
+      setRemoteError(error instanceof Error ? error.message : 'Could not load shared campus information.')
+    } finally {
+      setRemoteLoading(false)
+    }
+  }
+
+  async function syncReviewer(user: { id: string; email?: string } | null) {
+    setReviewerUser(user)
+    setReviewerAccess(false)
+    setReviewerMessage('')
+    if (!user || !supabaseConfigured) {
+      if (supabaseConfigured) setFeatureReports([])
+      setAuthReady(true)
+      return
+    }
+    try {
+      const allowed = await checkReviewerAccess(user)
+      setReviewerAccess(allowed)
+      if (allowed) setFeatureReports(await loadReviewerReports())
+    } catch (error) {
+      setReviewerMessage(error instanceof Error ? error.message : 'Could not check reviewer access.')
+    } finally {
+      setAuthReady(true)
+    }
+  }
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const nextRoute = window.location.hash.replace(/^#\/?/, '') || 'login'
+      setRoute(nextRoute)
+    }
+    window.addEventListener('hashchange', onHashChange)
+    if (!supabaseConfigured || !supabase) {
+      setAuthReady(true)
+      return () => window.removeEventListener('hashchange', onHashChange)
+    }
+    let active = true
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (error) setAuthMessage(error.message)
+      if (active) void syncReviewer(data.session?.user ?? null)
+    })
+    const { data: authData } = supabase.auth.onAuthStateChange((_event, session) => {
+      window.setTimeout(() => {
+        if (active) void syncReviewer(session?.user ?? null)
+      }, 0)
+    })
+    return () => {
+      active = false
+      window.removeEventListener('hashchange', onHashChange)
+      authData.subscription.unsubscribe()
+    }
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    document.documentElement.style.zoom = String(zoom)
+    try {
+      window.localStorage.setItem('entryatlas-theme', theme)
+      window.localStorage.setItem('entryatlas-zoom', String(zoom))
+    } catch {
+      // Display controls still work for this session if browser storage is unavailable.
+    }
+  }, [theme, zoom])
+
+  useEffect(() => {
+    if (!supabaseConfigured || !reviewerUser) return
+    setRemoteLoading(true)
+    void refreshSharedData()
+    return subscribeToSharedFeatureChanges(() => { void refreshSharedData() })
+  }, [reviewerUser?.id])
+
+  useEffect(() => {
+    if (!authReady) return
+    if (reviewerUser && (route === 'login' || route === 'signup' || route === '')) {
+      navigate('directory')
+    } else if (!reviewerUser && (route === 'directory' || route === 'reviewer')) {
+      navigate('login')
+    }
+  }, [authReady, reviewerUser?.id, route])
+
+  function navigate(nextRoute: string) {
+    window.location.hash = `/${nextRoute}`
+    setRoute(nextRoute)
+    setAuthMessage('')
+  }
+
+  useEffect(() => {
+    if (!supabase || !reviewerAccess) return
+    const client = supabase
+    let active = true
+    const reloadQueue = () => {
+      void loadReviewerReports()
+        .then((reports) => { if (active) setFeatureReports(reports) })
+        .catch((error: unknown) => {
+          if (active) setReviewerMessage(error instanceof Error ? error.message : 'Could not refresh the report inbox.')
+        })
+    }
+    const channel = client
+      .channel('entryatlas-review-reports')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'correction_reports' }, reloadQueue)
+      .subscribe()
+    return () => {
+      active = false
+      void client.removeChannel(channel)
+    }
+  }, [reviewerAccess])
+
+  useEffect(() => {
+    if (supabaseConfigured) return
+    try {
+      window.localStorage.setItem(
+        'entryatlas-feature-reports',
+        JSON.stringify(featureReports),
+      )
+    } catch {
+      console.warn('Could not save reports in this browser.')
+    }
+  }, [featureReports])
+
+  async function reviewReport(reportId: string, decision: 'reported' | 'verified' | 'rejected') {
+    if (supabaseConfigured) {
+      try {
+        await reviewSharedReport(reportId, decision)
+        await refreshSharedData()
+        setFeatureReports(await loadReviewerReports())
+        setReviewerMessage('Review saved to the shared directory.')
+      } catch (error) {
+        setReviewerMessage(error instanceof Error ? error.message : 'The review could not be saved.')
+      }
+      return
+    }
+
+    setFeatureReports((reports) =>
+      reports.map((report) =>
+        report.id === reportId && report.reviewStatus === 'pending'
+          ? { ...report, reviewStatus: decision, reviewedAt: new Date().toISOString() }
+          : report,
+      ),
+    )
+  }
+
+  function getDisplayedFeature(
+    buildingId: string,
+    entranceId: string,
+    originalFeature: DemoFeature,
+  ): DemoFeature {
+    if (supabaseConfigured || originalFeature.status !== 'unknown') return originalFeature
+    const reviewedReport = featureReports.find(
+      (report) =>
+        report.buildingId === buildingId &&
+        report.entranceId === entranceId &&
+        report.featureKey === (originalFeature.key ?? originalFeature.label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')) &&
+        ['reported', 'verified'].includes(report.reviewStatus),
+    )
+    if (!reviewedReport) return originalFeature
+    return {
+      ...originalFeature,
+      status: reviewedReport.reviewStatus === 'verified' ? 'verified' : 'reported',
+      value: reviewedReport.suggestedValue,
+      observation: reviewedReport.message,
+      sourceDescription: reviewedReport.sourceDescription,
+      sourceUrl: reviewedReport.sourceUrl,
+      reportedAt: reviewedReport.reviewedAt,
+      checkedAt: reviewedReport.reviewStatus === 'verified' ? reviewedReport.reviewedAt : null,
+    }
+  }
+
+  const normalizedSearch = searchText.trim().toLowerCase()
+  const filteredBuildings = buildings.filter((building) =>
+    building.name.toLowerCase().includes(normalizedSearch),
+  )
+  const selectedBuilding =
+    filteredBuildings.find((building) => building.id === selectedBuildingId) ??
+    filteredBuildings[0] ??
+    null
+
+  async function handleAuth(email: string, password: string, mode: AuthMode) {
+    if (!supabase) return
+    setAuthBusy(true)
+    setAuthMessage('')
+    try {
+      if (mode === 'login') {
+        const { error } = await supabase.auth.signInWithPassword({ email, password })
+        if (error) throw error
+        navigate('directory')
+      } else {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` },
+        })
+        if (error) throw error
+        if (data.session) {
+          navigate('directory')
+        } else {
+          navigate('login')
+          setAuthMessage('Account created. Check your email to confirm your address, then sign in.')
+        }
+      }
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : 'Account access failed. Please try again.')
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+
+  const buildingIcons: Record<string, typeof IconBuilding> = {
+    'north-library': IconBook,
+    'arts-hall': IconPalette,
+    'science-annex': IconUsers,
+    'science-center': IconMicroscope,
+    'health-center': IconBuildingHospital,
+    'cedar-commons': IconBowlSpoon,
+    'west-auditorium': IconTheater,
+    'east-residence': IconBed,
+    'athletics-pavilion': IconBallBasketball,
+    'student-services': IconBuildingCommunity,
+  }
+
+  async function handleSignOut() {
+    await signOutReviewer()
+    setReviewerUser(null)
+    setReviewerAccess(false)
+    setFeatureReports([])
+    navigate('login')
+  }
+
+  const header = (
+    <header className="site-header">
+      <div className="header-inner">
+        <a className="brand-lockup" href="#/directory" aria-label="EntryAtlas home" onClick={() => reviewerUser && navigate('directory')}>
+          <img className="brand-logo" src="/entryatlas-logo.jpeg" alt="" />
+          <span className="brand-name">EntryAtlas</span>
+        </a>
+        <div className="header-actions">
+          {reviewerUser && reviewerAccess && (
+            <button className="header-link" type="button" onClick={() => navigate(route === 'reviewer' ? 'directory' : 'reviewer')}>
+              {route === 'reviewer' ? 'Campus directory' : 'Reviewer inbox'}
+            </button>
+          )}
+          {reviewerUser && (
+            <button className="header-link header-signout" type="button" onClick={() => void handleSignOut()}>
+              Sign out
+            </button>
+          )}
+          <AppearanceControls theme={theme} zoom={zoom} onThemeChange={setTheme} onZoomChange={setZoom} />
+          <span className="campus-name">Cedar Bay University</span>
+        </div>
+      </div>
+    </header>
+  )
+
+  if (!authReady) {
+    return (
+      <main className="app-shell">
+        {header}
+        <div className="app-loading" role="status">Restoring your secure session…</div>
+      </main>
+    )
+  }
+
+  if (!reviewerUser || route === 'login' || route === 'signup') {
+    const mode: AuthMode = route === 'signup' ? 'signup' : 'login'
+    return (
+      <main className="app-shell">
+        {header}
+        <AuthPage
+          key={mode}
+          mode={mode}
+          busy={authBusy}
+          configured={supabaseConfigured}
+          message={authMessage}
+          onModeChange={(nextMode) => navigate(nextMode)}
+          onSubmit={handleAuth}
+        />
+        <footer className="site-footer">
+          <span>EntryAtlas</span>
+          <span>Fictional campus information · not for planning a real visit</span>
+        </footer>
+      </main>
+    )
+  }
+
+  if (route === 'reviewer') {
+    return (
+      <main className="app-shell">
+        {header}
+        <section className="reviewer-page" aria-labelledby="reviewer-title">
+          {!reviewerAccess ? (
+            <div className="reviewer-denied" role="status">
+              <p className="eyebrow">RESTRICTED AREA</p>
+              <h1 id="reviewer-title">Reviewer access is limited</h1>
+              <p>This account is signed in, but it has not been assigned a reviewer role.</p>
+              <button className="reviewer-back" type="button" onClick={() => navigate('directory')}>Return to directory</button>
+            </div>
+          ) : <>
+          <div className="reviewer-page-heading">
+            <div>
+              <p className="eyebrow">ENTRYATLAS STAFF</p>
+              <h1 id="reviewer-title">Reviewer inbox</h1>
+              <p className="reviewer-note">Signed in as {reviewerUser.email}. Accept a report to publish it as <strong>Reported</strong>; mark it <strong>Verified</strong> only after an independent check.</p>
+            </div>
+            <button className="reviewer-back" type="button" onClick={() => navigate('directory')}>Back to directory</button>
+          </div>
+          {reviewerMessage && <p className="reviewer-feedback" role="status">{reviewerMessage}</p>}
+          {renderReports(featureReports, buildings, reviewReport)}
+          </>}
+        </section>
+        <footer className="site-footer">
+          <span>EntryAtlas</span>
+          <span>Fictional campus information · not for planning a real visit</span>
+        </footer>
+      </main>
+    )
+  }
+
+  return (
+    <main className="app-shell">
+      {header}
+
+      <section className="intro-tools" aria-label="Find entrance information">
+        <div className="intro-copy-block">
+          <p className="eyebrow">CEDAR BAY UNIVERSITY</p>
+          <h1>Know the entrance before you arrive.</h1>
+          <p className="intro-copy">A small campus guide to help visitors find building information before they set out.</p>
+        </div>
+        <div className="directory-controls">
+          <label className="search-box" htmlFor="building-search">
+            <IconSearch aria-hidden="true" size={21} stroke={1.8} />
+            <input
+              id="building-search"
+              type="search"
+              value={searchText}
+              onChange={(event) => setSearchText(event.target.value)}
+              placeholder="Search buildings..."
+            />
+          </label>
+          <NeedsSelector selectedNeeds={selectedNeeds} onChange={setSelectedNeeds} />
+        </div>
+      </section>
+
+      {(supabaseConfigured || remoteError) && (
+        <div className={`connection-note${remoteError ? ' connection-note--error' : ''}`} role={remoteError ? 'alert' : 'status'}>
+          {remoteError
+            ? `Shared directory unavailable: ${remoteError}`
+            : remoteLoading
+              ? 'Loading shared entrance information…'
+              : 'Shared directory is connected. Accepted reports update this information for everyone.'}
+        </div>
+      )}
+      {!supabaseConfigured && (
+        <div className="connection-note" role="status">
+          Local demo mode: reports and reviewer decisions are saved only in this browser.
+        </div>
+      )}
+
+      <div className="workspace">
+        <aside className="directory-pane" aria-labelledby="buildings-title">
+          <section className="building-directory" aria-labelledby="buildings-title">
+            <div className="directory-heading">
+              <h2 id="buildings-title">Buildings ({filteredBuildings.length})</h2>
+            </div>
+
+            {filteredBuildings.length > 0 ? (
+              <ul className="building-list">
+                {filteredBuildings.map((building) => {
+                  const BuildingIcon = buildingIcons[building.id] ?? IconBuilding
+                  return (
+                  <li className="building-list-item" key={building.id}>
+                    <button
+                      type="button"
+                      className="building-row"
+                      aria-pressed={selectedBuilding?.id === building.id}
+                      onClick={() => setSelectedBuildingId(building.id)}
+                    >
+                      <BuildingIcon className="building-symbol" aria-hidden="true" size={28} stroke={1.7} />
+                      <span className="building-row-copy">
+                        <span className="building-row-name">{building.name}</span>
+                        <span className="building-row-area">{building.description}</span>
+                      </span>
+                      <IconArrowRight className="building-arrow" aria-hidden="true" size={17} />
+                    </button>
+
+                    {selectedNeeds.length > 0 && (
+                      <div className="need-evidence-list" aria-label={`Information for ${building.name}`}>
+                        {selectedNeeds.map((need) => (
+                          <p className="need-evidence-row" key={need}>
+                            <strong>{needFeatureLabels[need]}</strong>
+                            <span>{getNeedEvidence(building, need)}</span>
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <div className="empty-search" role="status">
+                <p>No matching building found.</p>
+                <button type="button" onClick={() => setSearchText('')}>
+                  Clear search
+                </button>
+              </div>
+            )}
+          </section>
+
+        </aside>
+
+        <section className="profile-pane" aria-live="polite" aria-labelledby="profile-title">
+          {selectedBuilding ? (
+            <>
+              <div className="profile-heading">
+                <div>
+                  <p className="eyebrow">BUILDING</p>
+                  <h2 id="profile-title">{selectedBuilding.name}</h2>
+                  <p className="profile-area">{selectedBuilding.description}</p>
+                  <p className="profile-location">{selectedBuilding.area}</p>
+                </div>
+              </div>
+              <figure className="profile-image-figure">
+                <img key={selectedBuilding.id} className="profile-image" src={buildingImages[selectedBuilding.id]} alt={`Illustration of ${selectedBuilding.name} exterior`} />
+              </figure>
+
+              {selectedBuilding.entrances.length === 0 ? (
+                <p className="empty-profile" role="status">
+                  No entrance details have been added for this demo building yet. This is missing information, not an accessibility judgment.
+                </p>
+              ) : (
+                selectedBuilding.entrances.map((entrance) => (
+                  <article className="entrance-section" key={entrance.id}>
+                    <h3><IconDoor aria-hidden="true" size={20} stroke={1.8} /> Entrance information</h3>
+                    <div className="entrance-meta">
+                      <div>
+                        <p className="meta-label">Selected entrance</p>
+                        <p className="meta-value">{entrance.label}</p>
+                      </div>
+                      <div>
+                        <p className="meta-label">Location</p>
+                        <p className="meta-value">{entrance.locationDescription}</p>
+                      </div>
+                    </div>
+
+                    <div className="features-heading">
+                      <h4 className="features-title">Features</h4>
+                      <span className="status-help">
+                        <button
+                          type="button"
+                          className="status-help-trigger"
+                          aria-label="Status label explanations"
+                          aria-describedby={`status-help-${entrance.id}`}
+                        >
+                          <IconInfoCircle aria-hidden="true" size={17} stroke={1.8} />
+                        </button>
+                        <span className="status-help-popover" id={`status-help-${entrance.id}`} role="tooltip">
+                          <span><strong>Unknown:</strong> Reliable information is unavailable; this does not mean yes or no.</span>
+                          <span><strong>Reported:</strong> Shared information that has not been independently checked.</span>
+                          <span><strong>Verified:</strong> A reviewer checked the information and recorded when.</span>
+                        </span>
+                      </span>
+                    </div>
+                    <ul className="feature-list">
+                      {entrance.features.map((feature) => {
+                        const displayedFeature = getDisplayedFeature(
+                          selectedBuilding.id,
+                          entrance.id,
+                          feature,
+                        )
+                        const accessValue = displayedFeature.value ?? 'unknown'
+                        const accessValueLabel = accessValue === 'yes'
+                          ? 'Present / available'
+                          : accessValue === 'no'
+                            ? 'Not present / unavailable'
+                            : accessValue === 'limited'
+                              ? 'Limited or conditional'
+                              : 'Not recorded'
+                        const checkedDate = displayedFeature.checkedAt
+                          ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(displayedFeature.checkedAt))
+                          : null
+                        const reportedDate = displayedFeature.reportedAt
+                          ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(displayedFeature.reportedAt))
+                          : null
+                        const reviewedDate = displayedFeature.lastReviewedAt
+                          ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(displayedFeature.lastReviewedAt))
+                          : null
+
+                        return (
+                          <li className="feature-row" key={displayedFeature.key ?? feature.label}>
+                            <span className="feature-name">{displayedFeature.label}</span>
+                            <span
+                              className={`feature-status feature-status--${displayedFeature.status}`}
+                              aria-label={`${displayedFeature.status[0].toUpperCase() + displayedFeature.status.slice(1)} evidence status`}
+                            >
+                              {displayedFeature.status[0].toUpperCase() + displayedFeature.status.slice(1)}
+                            </span>
+                            <span className="feature-observation">
+                              <strong>{accessValueLabel}</strong>
+                              {displayedFeature.observation && ` · ${displayedFeature.observation}`}
+                              {displayedFeature.sourceDescription && ` · Source: ${displayedFeature.sourceDescription}`}
+                              {displayedFeature.sourceUrl && <> · <a href={displayedFeature.sourceUrl} target="_blank" rel="noreferrer">Source link</a></>}
+                              {checkedDate
+                                ? ` · Checked ${checkedDate}`
+                                : reportedDate
+                                  ? ` · Reported ${reportedDate}${reviewedDate ? ` · Reviewed ${reviewedDate}` : ''}; not independently checked`
+                                  : ' · No check date recorded'}
+                            </span>
+                          </li>
+                        )
+                      })}
+                    </ul>
+
+                    <details className="correction-disclosure">
+                      <summary>Suggest a correction</summary>
+                      <FeatureReportForm
+                        entranceId={entrance.id}
+                        features={entrance.features.map((feature) => ({
+                          key: feature.key ?? feature.label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+                          label: feature.label,
+                        }))}
+                        onSubmit={async (report) => {
+                          if (supabaseConfigured) {
+                            await submitSharedReport({
+                              ...report,
+                              buildingId: selectedBuilding.id,
+                              entranceId: entrance.id,
+                            })
+                            return
+                          }
+                          setFeatureReports((reports) => [
+                            ...reports,
+                            {
+                              id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                              buildingId: selectedBuilding.id,
+                              entranceId: entrance.id,
+                              ...report,
+                              reviewStatus: 'pending',
+                              submittedAt: new Date().toISOString(),
+                              reviewedAt: null,
+                            },
+                          ])
+                        }}
+                      />
+                    </details>
+                  </article>
+                ))
+              )}
+            </>
+          ) : (
+              <div className="profile-empty-state">
+              <p className="eyebrow">BUILDING DETAILS</p>
+              <h2 id="profile-title">Choose a building</h2>
+              <p>Entrance information will appear here.</p>
+            </div>
+          )}
+        </section>
+      </div>
+
+      <footer className="site-footer">
+        <span>EntryAtlas</span>
+        <span>Fictional campus information · not for planning a real visit</span>
+      </footer>
+    </main>
+  )
+}
+
+export default App
