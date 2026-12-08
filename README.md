@@ -14,8 +14,9 @@ A campus entrance guide designed to help visitors, especially disabled visitors,
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
 ![Prototype](https://img.shields.io/badge/Status-Prototype-0F5B4D)
+[![CI](https://github.com/KevinDhyanesh/Entryatlas/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KevinDhyanesh/Entryatlas/actions/workflows/ci.yml)
 
-[Workflow](#visitor-workflow) · [Features](#features) · [Architecture](#architecture) · [Run locally](#run-locally) · [Project status](#project-status)
+[Workflow](#visitor-workflow) · [Features](#features) · [Architecture](#architecture) · [Run locally](#run-locally) · [Supabase setup](#supabase-setup) · [Checks](#checks) · [Project status](#project-status)
 
 </div>
 
@@ -33,6 +34,9 @@ A campus entrance guide designed to help visitors, especially disabled visitors,
 ![North Library after demo review, with Step-free access reported and the reviewer inbox visible](docs/entryatlas-review-state.png)
 
 *After demo review: the accepted Step-free access report is shown as Reported; the inbox also shows a rejected report.*
+
+Before and after screenshots of the latest interface refresh (light, dark, mobile, sign-in and reviewer views) are in [`docs/ui-refresh/`](docs/ui-refresh/).
+
 ## Visitor workflow
 
 1. **Create an account or sign in** with Supabase Auth.
@@ -124,8 +128,10 @@ To change the schema, add a new migration (`supabase migration new <name>`) and 
 supabase migration repair --status applied 20261107000000 20261208000100 20261208000200 20261208000300
 ```
 
+Then configure the project:
+
 1. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`.
-2. In Supabase **Integrations → Data API**, expose `buildings`, `entrances`, `entrance_features`, `correction_reports`, and `entrance_feature_history`, plus the `is_entryatlas_reviewer` and `review_correction` functions. The migrations enable row-level security and grants only the required operations.
+2. In Supabase **Integrations → Data API**, expose `buildings`, `entrances`, `entrance_features`, `correction_reports`, and `entrance_feature_history`, plus the `is_entryatlas_reviewer` and `review_correction` functions. The migrations enable row-level security and grant only the required operations.
 3. In **Authentication → URL Configuration**, add the local and deployed app URLs to the redirect allow list.
 4. In **Authentication → Sign In / Providers → Email**, choose whether to require email confirmation. Disabling confirmation allows sign-in without proving email ownership.
 5. In **Authentication → Users**, create a reviewer account. Then add that account to `public.reviewer_roles` from the SQL Editor:
@@ -174,7 +180,8 @@ src/
   App.tsx                    Directory, account routing, and reviewer workflow
   components/
     AppearanceControls.tsx   Theme and page zoom controls
-    AuthPage.tsx              Sign-in and sign-up screens
+    AuthPage.tsx             Sign-in and sign-up screens
+    EvidenceMark.tsx         Evidence status marker (Reported, Verified, Unknown)
     FeatureReportForm.tsx    Visitor correction form
     NeedsSelector.tsx        Access-need controls
   data/
@@ -182,6 +189,8 @@ src/
   lib/
     database.types.ts        Types generated from the Supabase schema
     entryAtlasData.ts        Shared directory, reports, reviewer login, and review actions
+    needEvidence.ts          Summarizes what is recorded for each selected access need
+    *.test.ts                Vitest unit tests
     supabaseClient.ts        Supabase browser client
   styles.css                 Application styles and responsive behavior
 public/
@@ -197,7 +206,7 @@ scripts/
   test-db.sh                 Builds a throwaway database from the migrations and runs the pgTAP tests
   supabase-shim.sql          The Supabase pieces (roles, auth.uid()) the tests need on plain PostgreSQL
 .github/workflows/ci.yml     Type check, lint, unit tests, build, and database tests on every PR
-docs/
+docs/                        README screenshots; ui-refresh/ holds before and after captures
 ```
 
 ## Checks
