@@ -1,0 +1,10 @@
+# Supabase CLI settings for local development (supabase start / db reset /
+# test db). Only the keys EntryAtlas needs; everything else uses CLI defaults.
+project_id = "entryatlas"
+
+[db]
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
