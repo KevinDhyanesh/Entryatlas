@@ -131,10 +131,10 @@ supabase migration repair --status applied 20261107000000 20261208000100 2026120
 Then configure the project:
 
 1. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`.
-2. In Supabase **Integrations → Data API**, expose `buildings`, `entrances`, `entrance_features`, `correction_reports`, and `entrance_feature_history`, plus the `is_entryatlas_reviewer` and `review_correction` functions. The migrations enable row-level security and grant only the required operations.
-3. In **Authentication → URL Configuration**, add the local and deployed app URLs to the redirect allow list.
-4. In **Authentication → Sign In / Providers → Email**, choose whether to require email confirmation. Disabling confirmation allows sign-in without proving email ownership.
-5. In **Authentication → Users**, create a reviewer account. Then add that account to `public.reviewer_roles` from the SQL Editor:
+2. In Supabase **Integrations > Data API**, expose `buildings`, `entrances`, `entrance_features`, `correction_reports`, and `entrance_feature_history`, plus the `is_entryatlas_reviewer` and `review_correction` functions. The migrations enable row-level security and grant only the required operations.
+3. In **Authentication > URL Configuration**, add the local and deployed app URLs to the redirect allow list.
+4. In **Authentication > Sign In / Providers > Email**, choose whether to require email confirmation. Disabling confirmation allows sign-in without proving email ownership.
+5. In **Authentication > Users**, create a reviewer account. Then add that account to `public.reviewer_roles` from the SQL Editor:
 
    ```sql
    insert into public.reviewer_roles (user_id)
