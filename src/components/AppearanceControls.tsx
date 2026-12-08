@@ -30,7 +30,7 @@ export function AppearanceControls({ theme, zoom, onThemeChange, onZoomChange }:
       >
         <IconMinus size={18} stroke={1.75} aria-hidden="true" />
       </button>
-      <span className="zoom-value" aria-live="polite" aria-label={`Text size ${Math.round(zoom * 100)}%`}>{Math.round(zoom * 100)}%</span>
+      <span className="zoom-value" aria-live="polite"><span className="visually-hidden">Text size </span>{Math.round(zoom * 100)}%</span>
       <button
         className="appearance-button"
         type="button"

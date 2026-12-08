@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { AppearanceControls } from './components/AppearanceControls'
 import { AuthPage, type AuthMode, type FormNotice } from './components/AuthPage'
 import { EvidenceMark } from './components/EvidenceMark'
+import { StatusLegend } from './components/StatusLegend'
 import { FeatureReportForm, type FeatureReport } from './components/FeatureReportForm'
 import { NeedsSelector, type AccessNeed } from './components/NeedsSelector'
 import { demoBuildings, type DemoBuilding, type DemoFeature } from './data/buildings'
@@ -29,7 +30,6 @@ import {
   IconBuilding,
   IconBuildingCommunity,
   IconBuildingHospital,
-  IconInfoCircle,
   IconMapPin,
   IconMicroscope,
   IconPalette,
@@ -192,6 +192,11 @@ function ReviewReportItem({
   const submittedDate = formatDate(report.submittedAt)
   const noteFieldId = `verification-note-${report.id}`
   const urlFieldId = `verification-url-${report.id}`
+  const titleId = `report-title-${report.id}`
+  const placeId = `report-place-${report.id}`
+  // Each button says which feature and building it acts on, so a screen
+  // reader does not hear "Accept as Reported" many times with no context.
+  const describedBy = `${titleId} ${placeId}`
   const hasNote = verificationNote.trim().length > 0
   const check = { note: verificationNote, url: verificationUrl }
 
@@ -204,8 +209,8 @@ function ReviewReportItem({
     <li className="review-report" aria-busy={busy}>
       <div className="review-report-head">
         <div>
-          <h2 className="review-report-title">{report.featureLabel}</h2>
-          <p className="review-report-place">{buildingName}, {entranceName}</p>
+          <h2 className="review-report-title" id={titleId}>{report.featureLabel}</h2>
+          <p className="review-report-place" id={placeId}>{buildingName}, {entranceName}</p>
           <p className="review-report-date">Submitted {submittedDate}</p>
         </div>
         <span className={`review-status review-status--${report.reviewStatus}`}>{reviewStatusLabels[report.reviewStatus]}</span>
@@ -247,9 +252,9 @@ function ReviewReportItem({
             onChange={(event) => setVerificationUrl(event.target.value)}
           />
           <div className="review-actions">
-            <button className="button button--primary" type="button" disabled={busy || featureIsVerified} onClick={() => void onReview(report.id, 'reported', check)}>Accept as Reported</button>
-            <button className="button" type="submit" disabled={busy || !hasNote}>Mark Verified</button>
-            <button className="button button--quiet" type="button" disabled={busy} onClick={() => void onReview(report.id, 'rejected', check)}>Reject report</button>
+            <button className="button button--primary" type="button" aria-describedby={describedBy} disabled={busy || featureIsVerified} onClick={() => void onReview(report.id, 'reported', check)}>Accept as Reported</button>
+            <button className="button" type="submit" aria-describedby={describedBy} disabled={busy || !hasNote}>Mark Verified</button>
+            <button className="button button--quiet" type="button" aria-describedby={describedBy} disabled={busy} onClick={() => void onReview(report.id, 'rejected', check)}>Reject report</button>
             {busy && <span className="review-saving" role="status">Saving…</span>}
           </div>
         </form>
@@ -388,6 +393,7 @@ function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     document.documentElement.style.zoom = String(zoom)
+    document.documentElement.style.setProperty('--text-zoom', String(zoom))
     try {
       window.localStorage.setItem('entryatlas-theme', theme)
       window.localStorage.setItem('entryatlas-zoom', String(zoom))
@@ -732,7 +738,7 @@ function App() {
           <section className="building-directory" aria-labelledby="buildings-title">
             <div className="directory-heading">
               <h2 id="buildings-title">Buildings</h2>
-              <span className="count" aria-label={`${filteredBuildings.length} shown`}>{filteredBuildings.length}</span>
+              <span className="count">{filteredBuildings.length}<span className="visually-hidden"> shown</span></span>
             </div>
 
             {remoteLoading && buildings.length === 0 ? (
@@ -765,7 +771,7 @@ function App() {
                     </button>
 
                     {selectedNeeds.length > 0 && (
-                      <div className="need-evidence-list" aria-label={`Information for ${building.name}`}>
+                      <div className="need-evidence-list" role="group" aria-label={`Information for ${building.name}`}>
                         {selectedNeeds.map((need) => (
                           <p className="need-evidence-row" key={need}>
                             <strong>{needFeatureLabels[need]}</strong>
@@ -812,6 +818,8 @@ function App() {
                 <img key={selectedBuilding.id} className="profile-image profile-reveal" src={buildingImages[selectedBuilding.id]} alt={`Illustration of ${selectedBuilding.name} exterior`} />
               </figure>
 
+              {selectedBuilding.entrances.length > 0 && <StatusLegend />}
+
               {selectedBuilding.entrances.length === 0 ? (
                 <div className="empty-state empty-state--inline" role="status">
                   <p className="empty-state-title">No entrance details yet</p>
@@ -830,21 +838,6 @@ function App() {
 
                     <div className="features-heading">
                       <h4 className="features-title">What this entrance has</h4>
-                      <span className="status-help">
-                        <button
-                          type="button"
-                          className="status-help-trigger"
-                          aria-label="What the status labels mean"
-                          aria-describedby={`status-help-${entrance.id}`}
-                        >
-                          <IconInfoCircle aria-hidden="true" size={20} stroke={1.75} />
-                        </button>
-                        <span className="status-help-popover" id={`status-help-${entrance.id}`} role="tooltip">
-                          <span><EvidenceMark status="verified" /> A reviewer checked it and recorded when.</span>
-                          <span><EvidenceMark status="reported" /> Someone shared it. Nobody has checked it yet.</span>
-                          <span><EvidenceMark status="unknown" /> No reliable information. This does not mean yes or no.</span>
-                        </span>
-                      </span>
                     </div>
                     <ul className="feature-list">
                       {entrance.features.map((feature) => {
