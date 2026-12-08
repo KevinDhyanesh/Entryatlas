@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AppearanceControls } from './components/AppearanceControls'
 import { AuthPage, type AuthMode } from './components/AuthPage'
 import { FeatureReportForm, type FeatureReport } from './components/FeatureReportForm'
@@ -12,6 +12,8 @@ import {
   signOutReviewer,
   submitSharedReport,
   subscribeToSharedFeatureChanges,
+  type ReviewDecision,
+  type ReviewerCheck,
 } from './lib/entryAtlasData'
 import { supabase, supabaseConfigured } from './lib/supabaseClient'
 import {
@@ -92,7 +94,7 @@ function normalizeFeatureReport(value: unknown): FeatureReport | null {
     typeof report.entranceId !== 'string' ||
     typeof report.featureLabel !== 'string' ||
     typeof report.message !== 'string' ||
-    !['pending', 'accepted', 'reported', 'verified', 'rejected'].includes(String(report.reviewStatus))
+    !['pending', 'accepted', 'reported', 'verified', 'rejected', 'superseded'].includes(String(report.reviewStatus))
   ) return null
 
   const featureKey = typeof report.featureKey === 'string'
@@ -114,6 +116,9 @@ function normalizeFeatureReport(value: unknown): FeatureReport | null {
     reviewStatus: oldStatus === 'accepted' ? 'reported' : oldStatus as FeatureReport['reviewStatus'],
     submittedAt: typeof report.submittedAt === 'string' ? report.submittedAt : new Date().toISOString(),
     reviewedAt: typeof report.reviewedAt === 'string' ? report.reviewedAt : null,
+    verificationNote: typeof report.verificationNote === 'string' ? report.verificationNote : null,
+    verificationUrl: typeof report.verificationUrl === 'string' ? report.verificationUrl : null,
+    supersededBy: typeof report.supersededBy === 'string' ? report.supersededBy : null,
   }
 }
 
@@ -143,52 +148,110 @@ function loadDisplayPreferences() {
   }
 }
 
+function ReviewReportItem({
+  report,
+  buildings,
+  busy,
+  onReview,
+}: {
+  report: FeatureReport
+  buildings: DemoBuilding[]
+  busy: boolean
+  onReview: (reportId: string, decision: ReviewDecision, check: ReviewerCheck) => Promise<void>
+}) {
+  const [verificationNote, setVerificationNote] = useState('')
+  const [verificationUrl, setVerificationUrl] = useState('')
+  const building = buildings.find((item) => item.id === report.buildingId)
+  const entrance = building?.entrances.find((item) => item.id === report.entranceId)
+  const buildingName = building?.name ?? 'Unknown building'
+  const entranceName = entrance?.label ?? 'Entrance'
+  // An unchecked report must not replace a Verified value; the database enforces this too.
+  const featureIsVerified = entrance?.features.some(
+    (feature) => feature.key === report.featureKey && feature.status === 'verified',
+  ) ?? false
+  const submittedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(report.submittedAt))
+  const noteFieldId = `verification-note-${report.id}`
+  const urlFieldId = `verification-url-${report.id}`
+  const hasNote = verificationNote.trim().length > 0
+  const check = { note: verificationNote, url: verificationUrl }
+
+  function verify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!busy && hasNote) void onReview(report.id, 'verified', check)
+  }
+
+  return (
+    <li className="review-report" aria-busy={busy}>
+      <div>
+        <p className="review-report-title">{buildingName} · {entranceName} · {report.featureLabel}</p>
+        <p className="review-report-message">
+          Observation: {report.message} · Suggested value: {report.suggestedValue} · Submitted {submittedDate}
+        </p>
+        {report.sourceDescription && <p className="review-report-message">Reporter's source: {report.sourceDescription}</p>}
+        {report.sourceUrl && <p className="review-report-message"><a href={report.sourceUrl} target="_blank" rel="noreferrer">Open the reporter's source link</a></p>}
+        {report.verificationNote && <p className="review-report-message">Reviewer's note: {report.verificationNote}</p>}
+        {report.verificationUrl && <p className="review-report-message"><a href={report.verificationUrl} target="_blank" rel="noreferrer">Open the reviewer's check link</a></p>}
+        {report.reviewStatus === 'superseded' && (
+          <p className="review-report-message">Closed because another report on this feature was applied first.</p>
+        )}
+        {featureIsVerified && report.reviewStatus === 'pending' && (
+          <p className="review-report-message">This feature is already Verified, so the report can't be accepted as Reported. Mark it Verified after your own check, or reject it.</p>
+        )}
+      </div>
+      <span className={`review-status review-status--${report.reviewStatus}`}>{report.reviewStatus}</span>
+      {report.reviewStatus === 'pending' && (
+        <form className="review-check" onSubmit={verify}>
+          <label htmlFor={noteFieldId}>Your verification note <span>(required to mark Verified)</span></label>
+          <textarea
+            id={noteFieldId}
+            value={verificationNote}
+            maxLength={1000}
+            disabled={busy}
+            placeholder="What you checked yourself, and how. For example: visited the side door on 8 Dec and measured the ramp."
+            onChange={(event) => setVerificationNote(event.target.value)}
+          />
+          <label htmlFor={urlFieldId}>Link to your evidence <span>(optional)</span></label>
+          <input
+            id={urlFieldId}
+            type="url"
+            inputMode="url"
+            value={verificationUrl}
+            maxLength={2000}
+            disabled={busy}
+            placeholder="https://"
+            onChange={(event) => setVerificationUrl(event.target.value)}
+          />
+          <div className="review-actions">
+            <button type="button" disabled={busy || featureIsVerified} onClick={() => void onReview(report.id, 'reported', check)}>Accept as Reported</button>
+            <button type="submit" disabled={busy || !hasNote}>Mark Verified</button>
+            <button type="button" disabled={busy} onClick={() => void onReview(report.id, 'rejected', check)}>Reject report</button>
+            {busy && <span className="review-saving" role="status">Saving…</span>}
+          </div>
+        </form>
+      )}
+    </li>
+  )
+}
+
 function renderReports(
   reports: FeatureReport[],
   buildings: DemoBuilding[],
-  onReview: (reportId: string, decision: 'reported' | 'verified' | 'rejected') => Promise<void>,
+  reviewingReportId: string | null,
+  onReview: (reportId: string, decision: ReviewDecision, check: ReviewerCheck) => Promise<void>,
 ) {
   if (reports.length === 0) return <p>No reports yet.</p>
 
   return (
     <ul className="review-report-list">
-      {reports.map((report) => {
-        const building = buildings.find((item) => item.id === report.buildingId)
-        const entrance = building?.entrances.find((item) => item.id === report.entranceId)
-        const buildingName = building?.name ?? 'Unknown building'
-        const entranceName = entrance?.label ?? 'Entrance'
-        // An unchecked report must not replace a Verified value; the database enforces this too.
-        const featureIsVerified = entrance?.features.some(
-          (feature) => feature.key === report.featureKey && feature.status === 'verified',
-        ) ?? false
-        const submittedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(report.submittedAt))
-        return (
-          <li className="review-report" key={report.id}>
-            <div>
-              <p className="review-report-title">{buildingName} · {entranceName} · {report.featureLabel}</p>
-              <p className="review-report-message">
-                Observation: {report.message} · Suggested value: {report.suggestedValue} · Submitted {submittedDate}
-              </p>
-              {report.sourceDescription && <p className="review-report-message">Source: {report.sourceDescription}</p>}
-              {report.sourceUrl && <p className="review-report-message"><a href={report.sourceUrl} target="_blank" rel="noreferrer">Open source link</a></p>}
-            {!report.sourceDescription && !report.sourceUrl && report.reviewStatus === 'pending' && (
-              <p className="review-report-message">Add a source description or link before this can be marked Verified.</p>
-            )}
-            {featureIsVerified && report.reviewStatus === 'pending' && (
-              <p className="review-report-message">This feature is already Verified, so the report can't be accepted as Reported. Mark it Verified with a source, or reject it.</p>
-            )}
-            </div>
-            <span className={`review-status review-status--${report.reviewStatus}`}>{report.reviewStatus}</span>
-            {report.reviewStatus === 'pending' && (
-              <div className="review-actions">
-                <button type="button" disabled={featureIsVerified} onClick={() => void onReview(report.id, 'reported')}>Accept as Reported</button>
-                <button type="button" disabled={!report.sourceDescription && !report.sourceUrl} onClick={() => void onReview(report.id, 'verified')}>Mark Verified</button>
-                <button type="button" onClick={() => void onReview(report.id, 'rejected')}>Reject report</button>
-              </div>
-            )}
-          </li>
-        )
-      })}
+      {reports.map((report) => (
+        <ReviewReportItem
+          key={report.id}
+          report={report}
+          buildings={buildings}
+          busy={reviewingReportId !== null}
+          onReview={onReview}
+        />
+      ))}
     </ul>
   )
 }
@@ -232,6 +295,10 @@ function App() {
   // newer one has started (for example, the user signed out mid-check) is stale
   // and must not apply its result.
   const reviewerCheckRef = useRef(0)
+  // The report whose review is being saved. The ref blocks a second click
+  // before React re-renders; the state disables the buttons.
+  const [reviewingReportId, setReviewingReportId] = useState<string | null>(null)
+  const reviewInFlightRef = useRef(false)
 
   async function syncReviewer(user: { id: string; email?: string } | null) {
     const checkId = ++reviewerCheckRef.current
@@ -352,26 +419,54 @@ function App() {
     }
   }, [featureReports])
 
-  async function reviewReport(reportId: string, decision: 'reported' | 'verified' | 'rejected') {
-    if (supabaseConfigured) {
-      try {
-        await reviewSharedReport(reportId, decision)
-        await refreshSharedData()
-        setFeatureReports(await loadReviewerReports())
-        setReviewerMessage('Review saved to the shared directory.')
-      } catch (error) {
-        setReviewerMessage(error instanceof Error ? error.message : 'The review could not be saved.')
+  async function reviewReport(reportId: string, decision: ReviewDecision, check: ReviewerCheck) {
+    if (reviewInFlightRef.current) return
+    reviewInFlightRef.current = true
+    setReviewingReportId(reportId)
+    try {
+      if (supabaseConfigured) {
+        try {
+          await reviewSharedReport(reportId, decision, check)
+          await refreshSharedData()
+          setFeatureReports(await loadReviewerReports())
+          setReviewerMessage('Review saved to the shared directory.')
+        } catch (error) {
+          setReviewerMessage(error instanceof Error ? error.message : 'The review could not be saved.')
+        }
+        return
       }
-      return
-    }
 
-    setFeatureReports((reports) =>
-      reports.map((report) =>
-        report.id === reportId && report.reviewStatus === 'pending'
-          ? { ...report, reviewStatus: decision, reviewedAt: new Date().toISOString() }
-          : report,
-      ),
-    )
+      const note = check.note.trim() || null
+      const url = check.url.trim() || null
+      if (decision === 'verified' && !note) {
+        setReviewerMessage('Add your own verification note before marking this Verified.')
+        return
+      }
+      setFeatureReports((reports) => {
+        const reviewed = reports.find((report) => report.id === reportId && report.reviewStatus === 'pending')
+        if (!reviewed) return reports
+        const now = new Date().toISOString()
+        const applied = decision !== 'rejected'
+        return reports.map((report) => {
+          if (report.id === reportId) {
+            return { ...report, reviewStatus: decision, reviewedAt: now, verificationNote: note, verificationUrl: url }
+          }
+          // Applying a report closes the other pending reports on the same feature.
+          if (
+            applied &&
+            report.reviewStatus === 'pending' &&
+            report.entranceId === reviewed.entranceId &&
+            report.featureKey === reviewed.featureKey
+          ) {
+            return { ...report, reviewStatus: 'superseded', reviewedAt: now, supersededBy: reportId }
+          }
+          return report
+        })
+      })
+    } finally {
+      reviewInFlightRef.current = false
+      setReviewingReportId(null)
+    }
   }
 
   function getDisplayedFeature(
@@ -395,6 +490,8 @@ function App() {
       observation: reviewedReport.message,
       sourceDescription: reviewedReport.sourceDescription,
       sourceUrl: reviewedReport.sourceUrl,
+      verificationNote: reviewedReport.reviewStatus === 'verified' ? reviewedReport.verificationNote : null,
+      verificationUrl: reviewedReport.reviewStatus === 'verified' ? reviewedReport.verificationUrl : null,
       reportedAt: reviewedReport.reviewedAt,
       checkedAt: reviewedReport.reviewStatus === 'verified' ? reviewedReport.reviewedAt : null,
     }
@@ -533,12 +630,12 @@ function App() {
             <div>
               <p className="eyebrow">ENTRYATLAS STAFF</p>
               <h1 id="reviewer-title">Reviewer inbox</h1>
-              <p className="reviewer-note">Signed in as {reviewerUser.email}. Accept a report to publish it as <strong>Reported</strong>; mark it <strong>Verified</strong> only after an independent check.</p>
+              <p className="reviewer-note">Signed in as {reviewerUser.email}. Accept a report to publish it as <strong>Reported</strong>; mark it <strong>Verified</strong> only after you have checked it yourself, and say how in your verification note.</p>
             </div>
             <button className="reviewer-back" type="button" onClick={() => navigate('directory')}>Back to directory</button>
           </div>
           {reviewerMessage && <p className="reviewer-feedback" role="status">{reviewerMessage}</p>}
-          {renderReports(featureReports, buildings, reviewReport)}
+          {renderReports(featureReports, buildings, reviewingReportId, reviewReport)}
           </>}
         </section>
         <footer className="site-footer">
@@ -733,6 +830,8 @@ function App() {
                               {displayedFeature.observation && ` · ${displayedFeature.observation}`}
                               {displayedFeature.sourceDescription && ` · Source: ${displayedFeature.sourceDescription}`}
                               {displayedFeature.sourceUrl && <> · <a href={displayedFeature.sourceUrl} target="_blank" rel="noreferrer">Source link</a></>}
+                              {displayedFeature.status === 'verified' && displayedFeature.verificationNote && ` · Reviewer's check: ${displayedFeature.verificationNote}`}
+                              {displayedFeature.status === 'verified' && displayedFeature.verificationUrl && <> · <a href={displayedFeature.verificationUrl} target="_blank" rel="noreferrer">Check link</a></>}
                               {checkedDate
                                 ? ` · Checked ${checkedDate}`
                                 : reportedDate
