@@ -105,10 +105,27 @@ pnpm preview
 
 ## Supabase setup
 
-The current EntryAtlas project uses a Supabase project. The database schema and fictional seed records are in `supabase/setup.sql`. For a fresh database, run that file once in the Supabase SQL Editor.
+The current EntryAtlas project uses a Supabase project. The database schema lives in `supabase/migrations/` as ordered [Supabase CLI](https://supabase.com/docs/guides/local-development) migrations, and the fictional sample records are in `supabase/seed.sql`.
+
+For a fresh database, link the project and push the migrations:
+
+```bash
+supabase link --project-ref <your-project-ref>
+supabase db push
+```
+
+Without the CLI, run each file in `supabase/migrations/` in the Supabase SQL Editor in filename order, then `supabase/seed.sql`.
+
+To change the schema, add a new migration (`supabase migration new <name>`) and never edit one that has already been applied.
+
+**Existing project set up before migrations.** If your database was built by hand from the old `supabase/setup.sql` and the three `supabase/updates/` files, it already matches the migrations. Record them as applied instead of running them again:
+
+```bash
+supabase migration repair --status applied 20261107000000 20261208000100 20261208000200 20261208000300
+```
 
 1. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`.
-2. In Supabase **Integrations → Data API**, expose `buildings`, `entrances`, `entrance_features`, `correction_reports`, and `entrance_feature_history`, plus the `is_entryatlas_reviewer` and `review_correction` functions. The SQL setup enables row-level security and grants only the required operations.
+2. In Supabase **Integrations → Data API**, expose `buildings`, `entrances`, `entrance_features`, `correction_reports`, and `entrance_feature_history`, plus the `is_entryatlas_reviewer` and `review_correction` functions. The migrations enable row-level security and grants only the required operations.
 3. In **Authentication → URL Configuration**, add the local and deployed app URLs to the redirect allow list.
 4. In **Authentication → Sign In / Providers → Email**, choose whether to require email confirmation. Disabling confirmation allows sign-in without proving email ownership.
 5. In **Authentication → Users**, create a reviewer account. Then add that account to `public.reviewer_roles` from the SQL Editor:
@@ -121,7 +138,7 @@ The current EntryAtlas project uses a Supabase project. The database schema and 
 
    Replace the example email with the reviewer account's email. Only people assigned in `reviewer_roles` can access the inbox.
 
-The setup SQL seeds fictional content only. It does not contain surveyed campus access data.
+The seed file contains fictional content only. It does not contain surveyed campus access data.
 
 ## Data, privacy, and limitations
 
@@ -172,23 +189,27 @@ public/
   entryatlas-logo.jpeg       Project logo
   manus-routes.json          Preview route configuration
 supabase/
-  setup.sql                  Tables, access rules, review workflow, and sample records
+  migrations/                Ordered schema migrations: tables, access rules, review workflow
+  seed.sql                   Fictional sample records for local and test databases
+  tests/database/            pgTAP tests for access rules and the review workflow
+  config.toml                Supabase CLI settings
+scripts/
+  test-db.sh                 Builds a throwaway database from the migrations and runs the pgTAP tests
+  supabase-shim.sql          The Supabase pieces (roles, auth.uid()) the tests need on plain PostgreSQL
+.github/workflows/ci.yml     Type check, lint, unit tests, build, and database tests on every PR
 docs/
 ```
 
-## Build check
+## Checks
 
 ```bash
-pnpm build
+pnpm typecheck   # TypeScript
+pnpm lint        # Oxlint, including React hooks rules
+pnpm test        # Vitest unit tests (src/**/*.test.ts)
+pnpm build       # type check and production bundle in dist/
+pnpm test:db     # migrations + pgTAP tests on a local PostgreSQL with pgTAP
 ```
 
-This runs the TypeScript check and creates the production bundle in `dist/`.
+`pnpm test:db` needs `psql`, `pg_prove` and the pgTAP extension, and connects with the usual `PG*` variables. With Docker and the Supabase CLI you can run the same tests against the full local stack instead: `supabase start && supabase test db`.
 
-
-
-
-
-
-
-
-
+CI runs all of these on every pull request and on pushes to `main`.
