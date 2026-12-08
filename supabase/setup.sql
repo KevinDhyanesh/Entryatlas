@@ -138,6 +138,7 @@ as $$
 declare
   current_report public.correction_reports;
   result_report public.correction_reports;
+  current_feature_status public.evidence_state;
 begin
   if (select auth.uid()) is null or not public.is_entryatlas_reviewer() then
     raise exception 'Reviewer access required' using errcode = '42501';
@@ -162,6 +163,20 @@ begin
     raise exception 'Add an independent source before verifying this report';
   end if;
 
+  -- An unchecked ("Reported") decision must never replace data that is already
+  -- Verified. Lock the feature row so a concurrent review cannot change it
+  -- between this check and the update below.
+  select feature.evidence_status into current_feature_status
+  from public.entrance_features as feature
+  where feature.entrance_id = current_report.entrance_id
+    and feature.feature_key = current_report.feature_key
+  for update;
+
+  if decision = 'reported' and current_feature_status = 'verified' then
+    raise exception 'This feature is already Verified. Mark the report Verified with a source, or reject it.'
+      using errcode = '23514';
+  end if;
+
   update public.correction_reports
   set status = decision,
       reviewed_at = now(),
@@ -182,7 +197,9 @@ begin
         last_reviewed_at = now(),
         updated_at = now()
     where entrance_id = current_report.entrance_id
-      and feature_key = current_report.feature_key;
+      and feature_key = current_report.feature_key
+      -- Belt and braces: an unchecked report never touches a Verified row.
+      and (decision = 'verified' or evidence_status <> 'verified');
   end if;
 
   return result_report;
