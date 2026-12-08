@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AppearanceControls } from './components/AppearanceControls'
 import { AuthPage, type AuthMode } from './components/AuthPage'
+import { EvidenceMark } from './components/EvidenceMark'
 import { FeatureReportForm, type FeatureReport } from './components/FeatureReportForm'
 import { NeedsSelector, type AccessNeed } from './components/NeedsSelector'
 import { demoBuildings, type DemoBuilding, type DemoFeature } from './data/buildings'
@@ -18,7 +19,7 @@ import {
 import { supabase, supabaseConfigured } from './lib/supabaseClient'
 import { summarizeNeedEvidence } from './lib/needEvidence'
 import {
-  IconArrowRight,
+  IconChevronRight,
   IconBallBasketball,
   IconBed,
   IconBook,
@@ -26,8 +27,8 @@ import {
   IconBuilding,
   IconBuildingCommunity,
   IconBuildingHospital,
-  IconDoor,
   IconInfoCircle,
+  IconMapPin,
   IconMicroscope,
   IconPalette,
   IconSearch,
@@ -45,6 +46,33 @@ const needFeatureLabels: Record<AccessNeed, string> = {
   automaticDoor: 'Automatic door',
   tactileWayfinding: 'Tactile wayfinding',
   audioInformation: 'Audio information',
+}
+
+const accessValueLabels: Record<NonNullable<DemoFeature['value']>, string> = {
+  yes: 'Available',
+  no: 'Not available',
+  limited: 'Limited or conditional',
+  unknown: 'Not recorded',
+}
+
+const reviewStatusLabels: Record<FeatureReport['reviewStatus'], string> = {
+  pending: 'Pending',
+  reported: 'Reported',
+  verified: 'Verified',
+  rejected: 'Rejected',
+  superseded: 'Closed',
+}
+
+const formatDate = (value: string) =>
+  new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value))
+
+function SiteFooter() {
+  return (
+    <footer className="site-footer">
+      <span>EntryAtlas</span>
+      <span>Fictional campus information, not for planning a real visit</span>
+    </footer>
+  )
 }
 
 const buildingImages: Record<string, string> = {
@@ -159,7 +187,7 @@ function ReviewReportItem({
   const featureIsVerified = entrance?.features.some(
     (feature) => feature.key === report.featureKey && feature.status === 'verified',
   ) ?? false
-  const submittedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(report.submittedAt))
+  const submittedDate = formatDate(report.submittedAt)
   const noteFieldId = `verification-note-${report.id}`
   const urlFieldId = `verification-url-${report.id}`
   const hasNote = verificationNote.trim().length > 0
@@ -172,26 +200,30 @@ function ReviewReportItem({
 
   return (
     <li className="review-report" aria-busy={busy}>
-      <div>
-        <p className="review-report-title">{buildingName} · {entranceName} · {report.featureLabel}</p>
-        <p className="review-report-message">
-          Observation: {report.message} · Suggested value: {report.suggestedValue} · Submitted {submittedDate}
-        </p>
-        {report.sourceDescription && <p className="review-report-message">Reporter's source: {report.sourceDescription}</p>}
-        {report.sourceUrl && <p className="review-report-message"><a href={report.sourceUrl} target="_blank" rel="noreferrer">Open the reporter's source link</a></p>}
-        {report.verificationNote && <p className="review-report-message">Reviewer's note: {report.verificationNote}</p>}
-        {report.verificationUrl && <p className="review-report-message"><a href={report.verificationUrl} target="_blank" rel="noreferrer">Open the reviewer's check link</a></p>}
-        {report.reviewStatus === 'superseded' && (
-          <p className="review-report-message">Closed because another report on this feature was applied first.</p>
-        )}
-        {featureIsVerified && report.reviewStatus === 'pending' && (
-          <p className="review-report-message">This feature is already Verified, so the report can't be accepted as Reported. Mark it Verified after your own check, or reject it.</p>
-        )}
+      <div className="review-report-head">
+        <div>
+          <h2 className="review-report-title">{report.featureLabel}</h2>
+          <p className="review-report-place">{buildingName} · {entranceName} · submitted {submittedDate}</p>
+        </div>
+        <span className={`review-status review-status--${report.reviewStatus}`}>{reviewStatusLabels[report.reviewStatus]}</span>
       </div>
-      <span className={`review-status review-status--${report.reviewStatus}`}>{report.reviewStatus}</span>
+      <dl className="review-report-details">
+        <div><dt>Reported value</dt><dd>{accessValueLabels[report.suggestedValue]}</dd></div>
+        <div><dt>What they saw</dt><dd>{report.message}</dd></div>
+        {report.sourceDescription && <div><dt>Their source</dt><dd>{report.sourceDescription}</dd></div>}
+        {report.sourceUrl && <div><dt>Their link</dt><dd><a href={report.sourceUrl} target="_blank" rel="noreferrer">Open the reporter's source link</a></dd></div>}
+        {report.verificationNote && <div><dt>Reviewer's note</dt><dd>{report.verificationNote}</dd></div>}
+        {report.verificationUrl && <div><dt>Reviewer's link</dt><dd><a href={report.verificationUrl} target="_blank" rel="noreferrer">Open the reviewer's check link</a></dd></div>}
+      </dl>
+      {report.reviewStatus === 'superseded' && (
+        <p className="review-report-note">Closed because another report on this feature was applied first.</p>
+      )}
+      {featureIsVerified && report.reviewStatus === 'pending' && (
+        <p className="review-report-note">This feature is already Verified, so the report can't be accepted as Reported. Mark it Verified after your own check, or reject it.</p>
+      )}
       {report.reviewStatus === 'pending' && (
         <form className="review-check" onSubmit={verify}>
-          <label htmlFor={noteFieldId}>Your verification note <span>(required to mark Verified)</span></label>
+          <label htmlFor={noteFieldId}>Your verification note <span>needed to mark Verified</span></label>
           <textarea
             id={noteFieldId}
             value={verificationNote}
@@ -200,7 +232,7 @@ function ReviewReportItem({
             placeholder="What you checked yourself, and how. For example: visited the side door on 8 Dec and measured the ramp."
             onChange={(event) => setVerificationNote(event.target.value)}
           />
-          <label htmlFor={urlFieldId}>Link to your evidence <span>(optional)</span></label>
+          <label htmlFor={urlFieldId}>Link to your evidence <span>optional</span></label>
           <input
             id={urlFieldId}
             type="url"
@@ -212,9 +244,9 @@ function ReviewReportItem({
             onChange={(event) => setVerificationUrl(event.target.value)}
           />
           <div className="review-actions">
-            <button type="button" disabled={busy || featureIsVerified} onClick={() => void onReview(report.id, 'reported', check)}>Accept as Reported</button>
-            <button type="submit" disabled={busy || !hasNote}>Mark Verified</button>
-            <button type="button" disabled={busy} onClick={() => void onReview(report.id, 'rejected', check)}>Reject report</button>
+            <button className="button button--primary" type="button" disabled={busy || featureIsVerified} onClick={() => void onReview(report.id, 'reported', check)}>Accept as Reported</button>
+            <button className="button" type="submit" disabled={busy || !hasNote}>Mark Verified</button>
+            <button className="button button--quiet" type="button" disabled={busy} onClick={() => void onReview(report.id, 'rejected', check)}>Reject report</button>
             {busy && <span className="review-saving" role="status">Saving…</span>}
           </div>
         </form>
@@ -229,7 +261,14 @@ function renderReports(
   reviewingReportId: string | null,
   onReview: (reportId: string, decision: ReviewDecision, check: ReviewerCheck) => Promise<void>,
 ) {
-  if (reports.length === 0) return <p>No reports yet.</p>
+  if (reports.length === 0) {
+    return (
+      <div className="empty-state" role="status">
+        <p className="empty-state-title">No reports to review</p>
+        <p>New corrections from visitors will appear here as they come in.</p>
+      </div>
+    )
+  }
 
   return (
     <ul className="review-report-list">
@@ -487,6 +526,16 @@ function App() {
     }
   }
 
+  // On narrow screens the profile sits below the list, so move focus to it
+  // after a choice. Otherwise the change happens out of sight.
+  const profileTitleRef = useRef<HTMLHeadingElement>(null)
+  function selectBuilding(buildingId: string) {
+    setSelectedBuildingId(buildingId)
+    if (window.matchMedia('(max-width: 860px)').matches) {
+      window.requestAnimationFrame(() => profileTitleRef.current?.focus())
+    }
+  }
+
   const normalizedSearch = searchText.trim().toLowerCase()
   const filteredBuildings = buildings.filter((building) =>
     building.name.toLowerCase().includes(normalizedSearch),
@@ -547,6 +596,15 @@ function App() {
     navigate('login')
   }
 
+  const shell = (content: ReactNode, footer = true) => (
+    <div className="app-shell">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
+      {header}
+      <main id="main-content" tabIndex={-1}>{content}</main>
+      {footer && <SiteFooter />}
+    </div>
+  )
+
   const header = (
     <header className="site-header">
       <div className="header-inner">
@@ -561,7 +619,7 @@ function App() {
             </button>
           )}
           {reviewerUser && (
-            <button className="header-link header-signout" type="button" onClick={() => void handleSignOut()}>
+            <button className="header-link" type="button" onClick={() => void handleSignOut()}>
               Sign out
             </button>
           )}
@@ -573,19 +631,18 @@ function App() {
   )
 
   if (!authReady) {
-    return (
-      <main className="app-shell">
-        {header}
-        <div className="app-loading" role="status">Restoring your secure session…</div>
-      </main>
+    return shell(
+      <div className="app-loading" role="status">
+        <span className="spinner" aria-hidden="true" />
+        Checking your sign-in…
+      </div>,
+      false,
     )
   }
 
   if (!reviewerUser || route === 'login' || route === 'signup') {
     const mode: AuthMode = route === 'signup' ? 'signup' : 'login'
-    return (
-      <main className="app-shell">
-        {header}
+    return shell(
         <AuthPage
           key={mode}
           mode={mode}
@@ -594,67 +651,56 @@ function App() {
           message={authMessage}
           onModeChange={(nextMode) => navigate(nextMode)}
           onSubmit={handleAuth}
-        />
-        <footer className="site-footer">
-          <span>EntryAtlas</span>
-          <span>Fictional campus information · not for planning a real visit</span>
-        </footer>
-      </main>
+        />,
     )
   }
 
   if (route === 'reviewer') {
-    return (
-      <main className="app-shell">
-        {header}
+    const pendingCount = featureReports.filter((report) => report.reviewStatus === 'pending').length
+    return shell(
         <section className="reviewer-page" aria-labelledby="reviewer-title">
           {!reviewerAccess ? (
             <div className="reviewer-denied" role="status">
-              <p className="eyebrow">RESTRICTED AREA</p>
-              <h1 id="reviewer-title">Reviewer access is limited</h1>
-              <p>This account is signed in, but it has not been assigned a reviewer role.</p>
-              <button className="reviewer-back" type="button" onClick={() => navigate('directory')}>Return to directory</button>
+              <h1 id="reviewer-title">This account is not a reviewer</h1>
+              <p>You are signed in, but this account has not been given the reviewer role. Ask an EntryAtlas admin to add it.</p>
+              <button className="button" type="button" onClick={() => navigate('directory')}>Back to directory</button>
             </div>
           ) : <>
           <div className="reviewer-page-heading">
             <div>
-              <p className="eyebrow">ENTRYATLAS STAFF</p>
+              <p className="eyebrow">Signed in as {reviewerUser.email}</p>
               <h1 id="reviewer-title">Reviewer inbox</h1>
-              <p className="reviewer-note">Signed in as {reviewerUser.email}. Accept a report to publish it as <strong>Reported</strong>; mark it <strong>Verified</strong> only after you have checked it yourself, and say how in your verification note.</p>
+              <p className="reviewer-note">
+                {pendingCount === 1 ? '1 report is' : `${pendingCount} reports are`} waiting for review. Accept a report to publish it as <strong>Reported</strong>. Mark it <strong>Verified</strong> only after you have checked it yourself, and say how in your note.
+              </p>
             </div>
-            <button className="reviewer-back" type="button" onClick={() => navigate('directory')}>Back to directory</button>
+            <button className="button" type="button" onClick={() => navigate('directory')}>Back to directory</button>
           </div>
-          {reviewerMessage && <p className="reviewer-feedback" role="status">{reviewerMessage}</p>}
+          {reviewerMessage && <p className="notice" role="status">{reviewerMessage}</p>}
           {renderReports(featureReports, buildings, reviewingReportId, reviewReport)}
           </>}
-        </section>
-        <footer className="site-footer">
-          <span>EntryAtlas</span>
-          <span>Fictional campus information · not for planning a real visit</span>
-        </footer>
-      </main>
+        </section>,
     )
   }
 
-  return (
-    <main className="app-shell">
-      {header}
-
+  return shell(
+    <>
       <section className="intro-tools" aria-label="Find entrance information">
         <div className="intro-copy-block">
-          <p className="eyebrow">CEDAR BAY UNIVERSITY</p>
-          <h1>Know the entrance before you arrive.</h1>
-          <p className="intro-copy">A small campus guide to help visitors find building information before they set out.</p>
+          <p className="eyebrow">Cedar Bay University</p>
+          <h1>Know the entrance before you arrive</h1>
+          <p className="intro-copy">Steps, ramps, doors and lifts at each building entrance, and how sure we are about each one.</p>
         </div>
         <div className="directory-controls">
           <label className="search-box" htmlFor="building-search">
-            <IconSearch aria-hidden="true" size={21} stroke={1.8} />
+            <IconSearch aria-hidden="true" size={20} stroke={1.75} />
+            <span className="visually-hidden">Search buildings</span>
             <input
               id="building-search"
               type="search"
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
-              placeholder="Search buildings..."
+              placeholder="Search buildings"
             />
           </label>
           <NeedsSelector selectedNeeds={selectedNeeds} onChange={setSelectedNeeds} />
@@ -664,15 +710,15 @@ function App() {
       {(supabaseConfigured || remoteError) && (
         <div className={`connection-note${remoteError ? ' connection-note--error' : ''}`} role={remoteError ? 'alert' : 'status'}>
           {remoteError
-            ? `Shared directory unavailable: ${remoteError}`
+            ? <>The shared directory could not be loaded: {remoteError} <button className="link-button" type="button" onClick={() => { setRemoteLoading(true); void refreshSharedData() }}>Try again</button></>
             : remoteLoading
               ? 'Loading shared entrance information…'
-              : 'Shared directory is connected. Accepted reports update this information for everyone.'}
+              : 'Shared directory. Reports a reviewer accepts update this information for everyone.'}
         </div>
       )}
       {!supabaseConfigured && (
         <div className="connection-note" role="status">
-          Local demo mode: reports and reviewer decisions are saved only in this browser.
+          Demo mode. Reports and reviewer decisions are saved only in this browser.
         </div>
       )}
 
@@ -680,10 +726,20 @@ function App() {
         <aside className="directory-pane" aria-labelledby="buildings-title">
           <section className="building-directory" aria-labelledby="buildings-title">
             <div className="directory-heading">
-              <h2 id="buildings-title">Buildings ({filteredBuildings.length})</h2>
+              <h2 id="buildings-title">Buildings</h2>
+              <span className="count" aria-label={`${filteredBuildings.length} shown`}>{filteredBuildings.length}</span>
             </div>
 
-            {filteredBuildings.length > 0 ? (
+            {remoteLoading && buildings.length === 0 ? (
+              <ul className="building-list" aria-busy="true" aria-label="Loading buildings">
+                {[0, 1, 2, 3, 4].map((index) => (
+                  <li className="building-list-item building-list-item--loading" key={index} aria-hidden="true">
+                    <span className="skeleton skeleton--icon" />
+                    <span className="skeleton-lines"><span className="skeleton" /><span className="skeleton skeleton--short" /></span>
+                  </li>
+                ))}
+              </ul>
+            ) : filteredBuildings.length > 0 ? (
               <ul className="building-list">
                 {filteredBuildings.map((building) => {
                   const BuildingIcon = buildingIcons[building.id] ?? IconBuilding
@@ -693,14 +749,14 @@ function App() {
                       type="button"
                       className="building-row"
                       aria-pressed={selectedBuilding?.id === building.id}
-                      onClick={() => setSelectedBuildingId(building.id)}
+                      onClick={() => selectBuilding(building.id)}
                     >
-                      <BuildingIcon className="building-symbol" aria-hidden="true" size={28} stroke={1.7} />
+                      <BuildingIcon className="building-symbol" aria-hidden="true" size={20} stroke={1.75} />
                       <span className="building-row-copy">
                         <span className="building-row-name">{building.name}</span>
                         <span className="building-row-area">{building.description}</span>
                       </span>
-                      <IconArrowRight className="building-arrow" aria-hidden="true" size={17} />
+                      <IconChevronRight className="building-arrow" aria-hidden="true" size={18} stroke={1.75} />
                     </button>
 
                     {selectedNeeds.length > 0 && (
@@ -718,66 +774,67 @@ function App() {
                 })}
               </ul>
             ) : (
-              <div className="empty-search" role="status">
-                <p>No matching building found.</p>
-                <button type="button" onClick={() => setSearchText('')}>
-                  Clear search
-                </button>
+              <div className="empty-state" role="status">
+                {buildings.length === 0 ? (
+                  <>
+                    <p className="empty-state-title">No buildings yet</p>
+                    <p>Buildings will appear here once they are added to the shared directory.</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="empty-state-title">No building matches “{searchText.trim()}”</p>
+                    <p>Check the spelling, or search for part of the name.</p>
+                    <button className="button" type="button" onClick={() => setSearchText('')}>
+                      Clear search
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </section>
 
         </aside>
 
-        <section className="profile-pane" aria-live="polite" aria-labelledby="profile-title">
+        <section className="profile-pane" aria-labelledby="profile-title">
           {selectedBuilding ? (
             <>
               <div className="profile-heading">
-                <div>
-                  <p className="eyebrow">BUILDING</p>
-                  <h2 id="profile-title">{selectedBuilding.name}</h2>
-                  <p className="profile-area">{selectedBuilding.description}</p>
-                  <p className="profile-location">{selectedBuilding.area}</p>
-                </div>
+                <p className="eyebrow"><IconMapPin aria-hidden="true" size={16} stroke={1.75} />{selectedBuilding.area}</p>
+                <h2 id="profile-title" ref={profileTitleRef} tabIndex={-1}>{selectedBuilding.name}</h2>
+                <p className="profile-area">{selectedBuilding.description}</p>
               </div>
               <figure className="profile-image-figure">
                 <img key={selectedBuilding.id} className="profile-image" src={buildingImages[selectedBuilding.id]} alt={`Illustration of ${selectedBuilding.name} exterior`} />
               </figure>
 
               {selectedBuilding.entrances.length === 0 ? (
-                <p className="empty-profile" role="status">
-                  No entrance details have been added for this demo building yet. This is missing information, not an accessibility judgment.
-                </p>
+                <div className="empty-state empty-state--inline" role="status">
+                  <p className="empty-state-title">No entrance details yet</p>
+                  <p>Nothing has been recorded for this building. This is missing information, not a judgment about access.</p>
+                </div>
               ) : (
                 selectedBuilding.entrances.map((entrance) => (
-                  <article className="entrance-section" key={entrance.id}>
-                    <h3><IconDoor aria-hidden="true" size={20} stroke={1.8} /> Entrance information</h3>
-                    <div className="entrance-meta">
-                      <div>
-                        <p className="meta-label">Selected entrance</p>
-                        <p className="meta-value">{entrance.label}</p>
-                      </div>
-                      <div>
-                        <p className="meta-label">Location</p>
-                        <p className="meta-value">{entrance.locationDescription}</p>
-                      </div>
+                  <article className="entrance-section" key={entrance.id} aria-labelledby={`entrance-${entrance.id}`}>
+                    <div className="entrance-heading">
+                      <h3 id={`entrance-${entrance.id}`}>{entrance.label}</h3>
+                      <p className="entrance-location">{entrance.locationDescription}</p>
                     </div>
 
                     <div className="features-heading">
-                      <h4 className="features-title">Features</h4>
+                      <h4 className="features-title">What this entrance has</h4>
                       <span className="status-help">
                         <button
                           type="button"
                           className="status-help-trigger"
-                          aria-label="Status label explanations"
+                          aria-label="What the status labels mean"
                           aria-describedby={`status-help-${entrance.id}`}
                         >
-                          <IconInfoCircle aria-hidden="true" size={17} stroke={1.8} />
+                          <IconInfoCircle aria-hidden="true" size={20} stroke={1.75} />
                         </button>
                         <span className="status-help-popover" id={`status-help-${entrance.id}`} role="tooltip">
-                          <span><strong>Unknown:</strong> Reliable information is unavailable; this does not mean yes or no.</span>
-                          <span><strong>Reported:</strong> Shared information that has not been independently checked.</span>
-                          <span><strong>Verified:</strong> A reviewer checked the information and recorded when.</span>
+                          <span><EvidenceMark status="verified" /> A reviewer checked it and recorded when.</span>
+                          <span><EvidenceMark status="reported" /> Someone shared it. Nobody has checked it yet.</span>
+                          <span><EvidenceMark status="unknown" /> No reliable information. This does not mean yes or no.</span>
                         </span>
                       </span>
                     </div>
@@ -788,32 +845,17 @@ function App() {
                           entrance.id,
                           feature,
                         )
-                        const accessValue = displayedFeature.value ?? 'unknown'
-                        const accessValueLabel = accessValue === 'yes'
-                          ? 'Present / available'
-                          : accessValue === 'no'
-                            ? 'Not present / unavailable'
-                            : accessValue === 'limited'
-                              ? 'Limited or conditional'
-                              : 'Not recorded'
-                        const checkedDate = displayedFeature.checkedAt
-                          ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(displayedFeature.checkedAt))
-                          : null
-                        const reportedDate = displayedFeature.reportedAt
-                          ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(displayedFeature.reportedAt))
-                          : null
-                        const reviewedDate = displayedFeature.lastReviewedAt
-                          ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(displayedFeature.lastReviewedAt))
-                          : null
+                        const accessValueLabel = accessValueLabels[displayedFeature.value ?? 'unknown']
+                        const checkedDate = displayedFeature.checkedAt ? formatDate(displayedFeature.checkedAt) : null
+                        const reportedDate = displayedFeature.reportedAt ? formatDate(displayedFeature.reportedAt) : null
+                        const reviewedDate = displayedFeature.lastReviewedAt ? formatDate(displayedFeature.lastReviewedAt) : null
 
                         return (
                           <li className="feature-row" key={displayedFeature.key ?? feature.label}>
                             <span className="feature-name">{displayedFeature.label}</span>
-                            <span
-                              className={`feature-status feature-status--${displayedFeature.status}`}
-                              aria-label={`${displayedFeature.status[0].toUpperCase() + displayedFeature.status.slice(1)} evidence status`}
-                            >
-                              {displayedFeature.status[0].toUpperCase() + displayedFeature.status.slice(1)}
+                            <span className="feature-status">
+                              <span className="visually-hidden">Status: </span>
+                              <EvidenceMark status={displayedFeature.status} />
                             </span>
                             <span className="feature-observation">
                               <strong>{accessValueLabel}</strong>
@@ -826,7 +868,7 @@ function App() {
                                 ? ` · Checked ${checkedDate}`
                                 : reportedDate
                                   ? ` · Reported ${reportedDate}${reviewedDate ? ` · Reviewed ${reviewedDate}` : ''}; not independently checked`
-                                  : ' · No check date recorded'}
+                                  : ' · No check date'}
                             </span>
                           </li>
                         )
@@ -870,20 +912,14 @@ function App() {
               )}
             </>
           ) : (
-              <div className="profile-empty-state">
-              <p className="eyebrow">BUILDING DETAILS</p>
+            <div className="profile-empty-state">
               <h2 id="profile-title">Choose a building</h2>
-              <p>Entrance information will appear here.</p>
+              <p>Pick a building from the list to see its entrances.</p>
             </div>
           )}
         </section>
       </div>
-
-      <footer className="site-footer">
-        <span>EntryAtlas</span>
-        <span>Fictional campus information · not for planning a real visit</span>
-      </footer>
-    </main>
+    </>,
   )
 }
 
