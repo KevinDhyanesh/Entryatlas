@@ -14,6 +14,7 @@ import {
   subscribeToSharedFeatureChanges,
 } from './lib/entryAtlasData'
 import { supabase, supabaseConfigured } from './lib/supabaseClient'
+import { summarizeNeedEvidence } from './lib/needEvidence'
 import {
   IconArrowRight,
   IconBallBasketball,
@@ -60,26 +61,15 @@ const buildingImages: Record<string, string> = {
 function getNeedEvidence(
   building: DemoBuilding,
   need: AccessNeed,
+  displayFeature: (entranceId: string, feature: DemoFeature) => DemoFeature,
 ) {
   const featureLabel = needFeatureLabels[need]
   const records = building.entrances.flatMap((entrance) =>
-    entrance.features.filter((feature) => feature.label === featureLabel),
+    entrance.features
+      .filter((feature) => feature.label === featureLabel)
+      .map((feature) => displayFeature(entrance.id, feature)),
   )
-  const statuses = new Set(records.map((record) => record.status))
-
-  if (records.length === 0) return 'Unknown — no details recorded'
-
-  const hasVerified = statuses.has('verified')
-  const hasReported = statuses.has('reported')
-  const hasUnknown = statuses.has('unknown')
-
-  if (hasVerified && hasReported) return 'Mixed records — compare entrance details'
-  if (hasReported && hasUnknown) return 'Reported at some entrances; others unknown'
-  if (hasReported) return 'Reported — not yet checked'
-  if (hasVerified && hasUnknown) return 'Some checked information; other details unknown'
-  if (hasVerified) return 'Verified information recorded'
-
-  return 'Unknown — no reliable information'
+  return summarizeNeedEvidence(records)
 }
 
 function normalizeFeatureReport(value: unknown): FeatureReport | null {
@@ -603,7 +593,7 @@ function App() {
                         {selectedNeeds.map((need) => (
                           <p className="need-evidence-row" key={need}>
                             <strong>{needFeatureLabels[need]}</strong>
-                            <span>{getNeedEvidence(building, need)}</span>
+                            <span>{getNeedEvidence(building, need, (entranceId, feature) => getDisplayedFeature(building.id, entranceId, feature))}</span>
                           </p>
                         ))}
                       </div>
