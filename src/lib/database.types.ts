@@ -54,6 +54,9 @@ export type Database = {
           submitted_at: string
           submitted_by: string | null
           suggested_value: Database["public"]["Enums"]["access_value"]
+          superseded_by: string | null
+          verification_note: string | null
+          verification_url: string | null
         }
         Insert: {
           building_id: string
@@ -70,6 +73,9 @@ export type Database = {
           submitted_at?: string
           submitted_by?: string | null
           suggested_value: Database["public"]["Enums"]["access_value"]
+          superseded_by?: string | null
+          verification_note?: string | null
+          verification_url?: string | null
         }
         Update: {
           building_id?: string
@@ -86,6 +92,9 @@ export type Database = {
           submitted_at?: string
           submitted_by?: string | null
           suggested_value?: Database["public"]["Enums"]["access_value"]
+          superseded_by?: string | null
+          verification_note?: string | null
+          verification_url?: string | null
         }
         Relationships: [
           {
@@ -103,10 +112,91 @@ export type Database = {
             referencedColumns: ["entrance_id", "feature_key"]
           },
           {
+            foreignKeyName: "correction_reports_superseded_by_fkey"
+            columns: ["superseded_by"]
+            isOneToOne: false
+            referencedRelation: "correction_reports"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "correction_reports_building_id_fkey"
             columns: ["building_id"]
             isOneToOne: false
             referencedRelation: "buildings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      entrance_feature_history: {
+        Row: {
+          access_value: Database["public"]["Enums"]["access_value"]
+          changed_at: string
+          changed_by: string | null
+          checked_at: string | null
+          checked_by: string | null
+          entrance_id: string
+          evidence_status: Database["public"]["Enums"]["evidence_state"]
+          feature_id: string
+          feature_key: string
+          id: number
+          last_reviewed_at: string | null
+          observation: string | null
+          report_id: string | null
+          reported_at: string | null
+          source_description: string | null
+          source_url: string | null
+          updated_at: string | null
+          verification_note: string | null
+          verification_url: string | null
+        }
+        Insert: {
+          access_value: Database["public"]["Enums"]["access_value"]
+          changed_at?: string
+          changed_by?: string | null
+          checked_at?: string | null
+          checked_by?: string | null
+          entrance_id: string
+          evidence_status: Database["public"]["Enums"]["evidence_state"]
+          feature_id: string
+          feature_key: string
+          id?: never
+          last_reviewed_at?: string | null
+          observation?: string | null
+          report_id?: string | null
+          reported_at?: string | null
+          source_description?: string | null
+          source_url?: string | null
+          updated_at?: string | null
+          verification_note?: string | null
+          verification_url?: string | null
+        }
+        Update: {
+          access_value?: Database["public"]["Enums"]["access_value"]
+          changed_at?: string
+          changed_by?: string | null
+          checked_at?: string | null
+          checked_by?: string | null
+          entrance_id?: string
+          evidence_status?: Database["public"]["Enums"]["evidence_state"]
+          feature_id?: string
+          feature_key?: string
+          id?: never
+          last_reviewed_at?: string | null
+          observation?: string | null
+          report_id?: string | null
+          reported_at?: string | null
+          source_description?: string | null
+          source_url?: string | null
+          updated_at?: string | null
+          verification_note?: string | null
+          verification_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entrance_feature_history_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "correction_reports"
             referencedColumns: ["id"]
           },
         ]
@@ -128,6 +218,8 @@ export type Database = {
           source_description: string | null
           source_url: string | null
           updated_at: string
+          verification_note: string | null
+          verification_url: string | null
         }
         Insert: {
           access_value?: Database["public"]["Enums"]["access_value"]
@@ -145,6 +237,8 @@ export type Database = {
           source_description?: string | null
           source_url?: string | null
           updated_at?: string
+          verification_note?: string | null
+          verification_url?: string | null
         }
         Update: {
           access_value?: Database["public"]["Enums"]["access_value"]
@@ -162,6 +256,8 @@ export type Database = {
           source_description?: string | null
           source_url?: string | null
           updated_at?: string
+          verification_note?: string | null
+          verification_url?: string | null
         }
         Relationships: [
           {
@@ -233,6 +329,8 @@ export type Database = {
         Args: {
           decision: Database["public"]["Enums"]["correction_state"]
           report_id: string
+          verification_note?: string
+          verification_url?: string
         }
         Returns: {
           building_id: string
@@ -249,6 +347,9 @@ export type Database = {
           submitted_at: string
           submitted_by: string | null
           suggested_value: Database["public"]["Enums"]["access_value"]
+          superseded_by: string | null
+          verification_note: string | null
+          verification_url: string | null
         }
         SetofOptions: {
           from: "*"
@@ -260,7 +361,12 @@ export type Database = {
     }
     Enums: {
       access_value: "yes" | "no" | "limited" | "unknown"
-      correction_state: "pending" | "reported" | "verified" | "rejected"
+      correction_state:
+        | "pending"
+        | "reported"
+        | "verified"
+        | "rejected"
+        | "superseded"
       evidence_state: "unknown" | "reported" | "verified"
     }
     CompositeTypes: {
@@ -390,7 +496,7 @@ export const Constants = {
   public: {
     Enums: {
       access_value: ["yes", "no", "limited", "unknown"],
-      correction_state: ["pending", "reported", "verified", "rejected"],
+      correction_state: ["pending", "reported", "verified", "rejected", "superseded"],
       evidence_state: ["unknown", "reported", "verified"],
     },
   },

@@ -11,9 +11,14 @@ export type FeatureReport = {
   message: string
   sourceDescription: string | null
   sourceUrl: string | null
-  reviewStatus: 'pending' | 'reported' | 'verified' | 'rejected'
+  reviewStatus: 'pending' | 'reported' | 'verified' | 'rejected' | 'superseded'
   submittedAt: string
   reviewedAt: string | null
+  // The reviewer's own check, saved with their decision.
+  verificationNote?: string | null
+  verificationUrl?: string | null
+  // Set when another report on the same feature was applied first.
+  supersededBy?: string | null
 }
 
 type FeatureReportFormProps = {

@@ -9,6 +9,8 @@ export type DemoFeature = {
   observation: string | null
   sourceDescription?: string | null
   sourceUrl?: string | null
+  verificationNote?: string | null
+  verificationUrl?: string | null
   checkedAt?: string | null
   reportedAt?: string | null
   lastReviewedAt?: string | null
