@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AppearanceControls } from './components/AppearanceControls'
 import { AuthPage, type AuthMode } from './components/AuthPage'
 import { FeatureReportForm, type FeatureReport } from './components/FeatureReportForm'
@@ -228,7 +228,14 @@ function App() {
     }
   }
 
+  // Each auth change starts a new reviewer check. A check that finishes after a
+  // newer one has started (for example, the user signed out mid-check) is stale
+  // and must not apply its result.
+  const reviewerCheckRef = useRef(0)
+
   async function syncReviewer(user: { id: string; email?: string } | null) {
+    const checkId = ++reviewerCheckRef.current
+    const isCurrent = () => checkId === reviewerCheckRef.current
     setReviewerUser(user)
     setReviewerAccess(false)
     setReviewerMessage('')
@@ -239,12 +246,18 @@ function App() {
     }
     try {
       const allowed = await checkReviewerAccess(user)
+      if (!isCurrent()) return
       setReviewerAccess(allowed)
-      if (allowed) setFeatureReports(await loadReviewerReports())
+      if (allowed) {
+        const reports = await loadReviewerReports()
+        if (!isCurrent()) return
+        setFeatureReports(reports)
+      }
     } catch (error) {
+      if (!isCurrent()) return
       setReviewerMessage(error instanceof Error ? error.message : 'Could not check reviewer access.')
     } finally {
-      setAuthReady(true)
+      if (isCurrent()) setAuthReady(true)
     }
   }
 
@@ -259,10 +272,8 @@ function App() {
       return () => window.removeEventListener('hashchange', onHashChange)
     }
     let active = true
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (error) setAuthMessage(error.message)
-      if (active) void syncReviewer(data.session?.user ?? null)
-    })
+    // onAuthStateChange fires INITIAL_SESSION on subscribe, so a separate
+    // getSession() call would only run the reviewer check twice.
     const { data: authData } = supabase.auth.onAuthStateChange((_event, session) => {
       window.setTimeout(() => {
         if (active) void syncReviewer(session?.user ?? null)

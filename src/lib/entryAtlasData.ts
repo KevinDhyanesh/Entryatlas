@@ -126,7 +126,7 @@ export async function submitSharedReport(
     building_id: report.buildingId,
     entrance_id: report.entranceId,
     feature_key: report.featureKey,
-    feature_label: report.featureLabel,
+    // feature_label is filled in by the database from entrance_features.
     suggested_value: report.suggestedValue,
     message: report.message,
     source_description: report.sourceDescription,

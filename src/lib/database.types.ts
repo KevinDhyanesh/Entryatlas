@@ -52,13 +52,14 @@ export type Database = {
           source_url: string | null
           status: Database["public"]["Enums"]["correction_state"]
           submitted_at: string
+          submitted_by: string | null
           suggested_value: Database["public"]["Enums"]["access_value"]
         }
         Insert: {
           building_id: string
           entrance_id: string
           feature_key: string
-          feature_label: string
+          feature_label?: string
           id?: string
           message: string
           reviewed_at?: string | null
@@ -67,6 +68,7 @@ export type Database = {
           source_url?: string | null
           status?: Database["public"]["Enums"]["correction_state"]
           submitted_at?: string
+          submitted_by?: string | null
           suggested_value: Database["public"]["Enums"]["access_value"]
         }
         Update: {
@@ -82,6 +84,7 @@ export type Database = {
           source_url?: string | null
           status?: Database["public"]["Enums"]["correction_state"]
           submitted_at?: string
+          submitted_by?: string | null
           suggested_value?: Database["public"]["Enums"]["access_value"]
         }
         Relationships: [
@@ -244,6 +247,7 @@ export type Database = {
           source_url: string | null
           status: Database["public"]["Enums"]["correction_state"]
           submitted_at: string
+          submitted_by: string | null
           suggested_value: Database["public"]["Enums"]["access_value"]
         }
         SetofOptions: {
