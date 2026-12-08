@@ -25,11 +25,10 @@
 --     entrance_feature_history, with who changed it and which report caused it.
 --     Reviewers can read the history; nobody can edit it through the API.
 --
--- Safe to run more than once. Run it in the Supabase SQL Editor for an existing
--- project, after supabase/updates/2026-12-08-lock-down-report-submission.sql.
--- Fresh projects get the same result from supabase/setup.sql.
+-- Safe to run more than once. Applied in filename order by the Supabase CLI
+-- (supabase db push / supabase db reset); the CLI wraps each file in a
+-- transaction.
 
-begin;
 
 -- New report state. PostgreSQL 12+ allows this inside a transaction; the new
 -- value is only used inside function bodies below, which run after commit.
@@ -304,4 +303,3 @@ revoke update on public.correction_reports, public.entrance_features from anon, 
 -- Ask PostgREST to pick up the new function signature and columns now.
 notify pgrst, 'reload schema';
 
-commit;

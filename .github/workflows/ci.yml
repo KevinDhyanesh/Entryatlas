@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Type check, lint, unit tests, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm exec vite build
+
+  database:
+    name: Migrations and pgTAP tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install pgTAP and start PostgreSQL
+        run: |
+          version="$(ls /usr/lib/postgresql | sort -V | tail -1)"
+          sudo apt-get update -q
+          sudo apt-get install -y -q "postgresql-${version}-pgtap" libtap-parser-sourcehandler-pgtap-perl
+          sudo systemctl start postgresql.service
+          sudo -u postgres createuser --superuser "$USER"
+      - name: Apply migrations and seed, then run pgTAP tests
+        env:
+          PGHOST: /var/run/postgresql
+          PGDATABASE: postgres
+        run: scripts/test-db.sh
