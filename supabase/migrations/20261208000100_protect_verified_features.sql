@@ -10,11 +10,12 @@
 -- a source or reject it.
 --
 -- This file also carries the reviewer write lockdown (review_correction is the
--- only write path), so it is complete on its own. Safe to run more than once.
--- Run it in the Supabase SQL Editor for an existing project. Fresh projects get
--- the same result from supabase/setup.sql.
+-- only write path), so it is complete on its own.
+--
+-- Safe to run more than once. Applied in filename order by the Supabase CLI
+-- (supabase db push / supabase db reset); the CLI wraps each file in a
+-- transaction.
 
-begin;
 
 create or replace function public.review_correction(
   report_id uuid,
@@ -107,4 +108,3 @@ revoke update on public.correction_reports, public.entrance_features from anon, 
 drop policy if exists "Reviewers can update entrance features" on public.entrance_features;
 drop policy if exists "Reviewers can update correction reports" on public.correction_reports;
 
-commit;
