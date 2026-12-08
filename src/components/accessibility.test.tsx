@@ -38,7 +38,7 @@ describe('NeedsSelector', () => {
 describe('AppearanceControls', () => {
   it('announces the text size with real text, not an aria-label on a span', () => {
     const html = renderToStaticMarkup(
-      <AppearanceControls theme="light" zoom={1.1} onThemeChange={() => {}} onZoomChange={() => {}} />,
+      <AppearanceControls theme="light" textScale={1.1} onThemeToggle={() => {}} onTextScaleChange={() => {}} />,
     )
     expect(html).toContain('role="group" aria-label="Display settings"')
     expect(html).toContain('<span class="zoom-value" aria-live="polite"><span class="visually-hidden">Text size </span>110%</span>')
