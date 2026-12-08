@@ -88,9 +88,8 @@ export function FeatureReportForm({
 
   return (
     <form className="feature-report-form" onSubmit={handleSubmit}>
-      <h4>Suggest a correction</h4>
-      <p>
-        Reports are sent for review. They won’t change this information until a reviewer acts.
+      <p className="form-intro">
+        A reviewer reads every report. This page stays the same until they act on it.
       </p>
 
       <label htmlFor={`${entranceId}-report-feature`}>Feature</label>
@@ -114,34 +113,34 @@ export function FeatureReportForm({
         onChange={(event) => setSuggestedValue(event.target.value as AccessValue)}
         required
       >
-        <option value="yes">Present / available</option>
-        <option value="no">Not present / unavailable</option>
+        <option value="yes">Available</option>
+        <option value="no">Not available</option>
         <option value="limited">Limited or conditional</option>
         <option value="unknown">Unable to tell</option>
       </select>
 
-      <label htmlFor={`${entranceId}-report-message`}>Describe the entrance detail</label>
+      <label htmlFor={`${entranceId}-report-message`}>What you saw</label>
       <textarea
         id={`${entranceId}-report-message`}
         value={message}
         onChange={(event) => setMessage(event.target.value)}
         rows={3}
         maxLength={500}
-        placeholder="Include the entrance location and what you observed."
+        placeholder="For example: the side door has a push-button opener on the left"
         required
       />
 
-      <label htmlFor={`${entranceId}-report-source`}>Information source (optional)</label>
+      <label htmlFor={`${entranceId}-report-source`}>How you know <span>optional</span></label>
       <input
         id={`${entranceId}-report-source`}
         type="text"
         value={sourceDescription}
         onChange={(event) => setSourceDescription(event.target.value)}
         maxLength={240}
-        placeholder="For example, observed during a visit"
+        placeholder="For example: visited on 2 December"
       />
 
-      <label htmlFor={`${entranceId}-report-source-url`}>Source link (optional)</label>
+      <label htmlFor={`${entranceId}-report-source-url`}>Link to a source <span>optional</span></label>
       <input
         id={`${entranceId}-report-source-url`}
         type="url"
@@ -150,14 +149,14 @@ export function FeatureReportForm({
         placeholder="https://"
       />
 
-      <button type="submit" disabled={submitting}>
+      <button className="button button--primary" type="submit" disabled={submitting}>
         {submitting ? 'Sending…' : 'Send for review'}
       </button>
 
-      {errorMessage && <p role="alert">{errorMessage}</p>}
+      {errorMessage && <p className="notice notice--error" role="alert">{errorMessage}</p>}
       {submitted && (
-        <p role="status">
-          Your report was submitted and will remain pending until reviewed. It is not yet confirmed information.
+        <p className="notice notice--success" role="status">
+          Report sent. It stays pending until a reviewer checks it, so this page will not change yet.
         </p>
       )}
     </form>
