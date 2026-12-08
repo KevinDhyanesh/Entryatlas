@@ -153,10 +153,14 @@ function renderReports(
   return (
     <ul className="review-report-list">
       {reports.map((report) => {
-        const buildingName = buildings.find((building) => building.id === report.buildingId)?.name ?? 'Unknown building'
-        const entranceName = buildings
-          .find((building) => building.id === report.buildingId)
-          ?.entrances.find((entrance) => entrance.id === report.entranceId)?.label ?? 'Entrance'
+        const building = buildings.find((item) => item.id === report.buildingId)
+        const entrance = building?.entrances.find((item) => item.id === report.entranceId)
+        const buildingName = building?.name ?? 'Unknown building'
+        const entranceName = entrance?.label ?? 'Entrance'
+        // An unchecked report must not replace a Verified value; the database enforces this too.
+        const featureIsVerified = entrance?.features.some(
+          (feature) => feature.key === report.featureKey && feature.status === 'verified',
+        ) ?? false
         const submittedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(report.submittedAt))
         return (
           <li className="review-report" key={report.id}>
@@ -170,11 +174,14 @@ function renderReports(
             {!report.sourceDescription && !report.sourceUrl && report.reviewStatus === 'pending' && (
               <p className="review-report-message">Add a source description or link before this can be marked Verified.</p>
             )}
+            {featureIsVerified && report.reviewStatus === 'pending' && (
+              <p className="review-report-message">This feature is already Verified, so the report can't be accepted as Reported. Mark it Verified with a source, or reject it.</p>
+            )}
             </div>
             <span className={`review-status review-status--${report.reviewStatus}`}>{report.reviewStatus}</span>
             {report.reviewStatus === 'pending' && (
               <div className="review-actions">
-                <button type="button" onClick={() => void onReview(report.id, 'reported')}>Accept as Reported</button>
+                <button type="button" disabled={featureIsVerified} onClick={() => void onReview(report.id, 'reported')}>Accept as Reported</button>
                 <button type="button" disabled={!report.sourceDescription && !report.sourceUrl} onClick={() => void onReview(report.id, 'verified')}>Mark Verified</button>
                 <button type="button" onClick={() => void onReview(report.id, 'rejected')}>Reject report</button>
               </div>
