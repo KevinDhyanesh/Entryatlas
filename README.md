@@ -71,7 +71,7 @@ flowchart LR
   Review --> Directory
 ```
 
-Accepting a report as **Reported** updates the shared feature record without claiming an independent check. Marking it **Verified** records the reviewer and check date. **Unknown** stays distinct from **Not present**.
+Accepting a report as **Reported** updates the shared feature record without claiming an independent check. Marking it **Verified** requires the reviewer's own verification note (and optionally a link) describing what they checked, and records the reviewer and check date. Applying a report closes any other pending reports on the same feature as **Superseded**, and every change keeps the old value in `entrance_feature_history`. **Unknown** stays distinct from **Not present**.
 
 ## Technology stack
 
@@ -108,7 +108,7 @@ pnpm preview
 The current EntryAtlas project uses a Supabase project. The database schema and fictional seed records are in `supabase/setup.sql`. For a fresh database, run that file once in the Supabase SQL Editor.
 
 1. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`.
-2. In Supabase **Integrations → Data API**, expose `buildings`, `entrances`, `entrance_features`, and `correction_reports`, plus the `is_entryatlas_reviewer` and `review_correction` functions. The SQL setup enables row-level security and grants only the required operations.
+2. In Supabase **Integrations → Data API**, expose `buildings`, `entrances`, `entrance_features`, `correction_reports`, and `entrance_feature_history`, plus the `is_entryatlas_reviewer` and `review_correction` functions. The SQL setup enables row-level security and grants only the required operations.
 3. In **Authentication → URL Configuration**, add the local and deployed app URLs to the redirect allow list.
 4. In **Authentication → Sign In / Providers → Email**, choose whether to require email confirmation. Disabling confirmation allows sign-in without proving email ownership.
 5. In **Authentication → Users**, create a reviewer account. Then add that account to `public.reviewer_roles` from the SQL Editor:
