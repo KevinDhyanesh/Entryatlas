@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AppearanceControls } from './components/AppearanceControls'
+import {
+  loadDisplayPreferences,
+  resolveTheme,
+  saveDisplayPreferences,
+  systemPrefersDark,
+  toggleThemeChoice,
+  type Theme,
+} from './lib/displayPreferences'
 import { AuthPage, type AuthMode, type FormNotice } from './components/AuthPage'
 import { EvidenceMark } from './components/EvidenceMark'
 import { StatusLegend } from './components/StatusLegend'
@@ -156,17 +164,6 @@ function loadFeatureReports(): FeatureReport[] {
   }
 }
 
-function loadDisplayPreferences() {
-  try {
-    const storedZoom = Number(window.localStorage.getItem('entryatlas-zoom'))
-    return {
-      theme: window.localStorage.getItem('entryatlas-theme') === 'dark' ? 'dark' as const : 'light' as const,
-      zoom: Number.isFinite(storedZoom) && storedZoom >= 0.85 && storedZoom <= 1.2 ? storedZoom : 1,
-    }
-  } catch {
-    return { theme: 'light' as const, zoom: 1 }
-  }
-}
 
 function ReviewReportItem({
   report,
@@ -300,8 +297,10 @@ function App() {
   const [authReady, setAuthReady] = useState(!supabaseConfigured)
   const [authBusy, setAuthBusy] = useState(false)
   const [authMessage, setAuthMessage] = useState<FormNotice | null>(null)
-  const [theme, setTheme] = useState<'light' | 'dark'>(displayPreferences.theme)
-  const [zoom, setZoom] = useState(displayPreferences.zoom)
+  const [themeChoice, setThemeChoice] = useState<Theme | null>(displayPreferences.themeChoice)
+  const [systemTheme, setSystemTheme] = useState<Theme>(() => (systemPrefersDark() ? 'dark' : 'light'))
+  const [textScale, setTextScale] = useState(displayPreferences.textScale)
+  const theme = resolveTheme(themeChoice, systemTheme)
   const [searchText, setSearchText] = useState('')
   const [buildings, setBuildings] = useState<DemoBuilding[]>(supabaseConfigured ? [] : demoBuildings)
   const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(
@@ -391,16 +390,21 @@ function App() {
   }, [])
 
   useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = () => setSystemTheme(query.matches ? 'dark' : 'light')
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [])
+
+  useEffect(() => {
     document.documentElement.dataset.theme = theme
-    document.documentElement.style.zoom = String(zoom)
-    document.documentElement.style.setProperty('--text-zoom', String(zoom))
-    try {
-      window.localStorage.setItem('entryatlas-theme', theme)
-      window.localStorage.setItem('entryatlas-zoom', String(zoom))
-    } catch {
-      // Display controls still work for this session if browser storage is unavailable.
-    }
-  }, [theme, zoom])
+    document.documentElement.style.setProperty('--text-scale', String(textScale))
+  }, [theme, textScale])
+
+  useEffect(() => {
+    saveDisplayPreferences(themeChoice, textScale)
+  }, [themeChoice, textScale])
 
   useEffect(() => {
     if (!supabaseConfigured || !reviewerUser) return
@@ -540,7 +544,7 @@ function App() {
   const profileTitleRef = useRef<HTMLHeadingElement>(null)
   function selectBuilding(buildingId: string) {
     setSelectedBuildingId(buildingId)
-    if (window.matchMedia('(max-width: 860px)').matches) {
+    if (window.matchMedia('(max-width: 53.75em)').matches) {
       window.requestAnimationFrame(() => profileTitleRef.current?.focus())
     }
   }
@@ -632,7 +636,12 @@ function App() {
               Sign out
             </button>
           )}
-          <AppearanceControls theme={theme} zoom={zoom} onThemeChange={setTheme} onZoomChange={setZoom} />
+          <AppearanceControls
+            theme={theme}
+            textScale={textScale}
+            onThemeToggle={() => setThemeChoice((choice) => toggleThemeChoice(choice, systemTheme))}
+            onTextScaleChange={setTextScale}
+          />
           <span className="campus-name">Cedar Bay University</span>
         </div>
       </div>
