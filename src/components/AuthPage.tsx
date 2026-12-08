@@ -4,11 +4,13 @@ import { EvidenceMark } from './EvidenceMark'
 
 export type AuthMode = 'login' | 'signup'
 
+export type FormNotice = { tone: 'error' | 'success'; text: string }
+
 type AuthPageProps = {
   mode: AuthMode
   busy: boolean
   configured: boolean
-  message: string
+  message: FormNotice | null
   onModeChange: (mode: AuthMode) => void
   onSubmit: (email: string, password: string, mode: AuthMode) => Promise<void>
 }
@@ -101,7 +103,9 @@ export function AuthPage({ mode, busy, configured, message, onModeChange, onSubm
 
           {isSignup && <p className="auth-hint" id="password-hint">At least 8 characters</p>}
           {!configured && <p className="notice notice--error" role="alert">Sign-in is off. Add the Supabase settings to the local environment to turn it on.</p>}
-          {message && <p className="notice" role="status">{message}</p>}
+          {message && (
+            <p className={`notice notice--${message.tone}`} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</p>
+          )}
 
           <button className="button button--primary button--wide" type="submit" disabled={!configured || busy}>
             {busy ? (isSignup ? 'Creating account…' : 'Signing in…') : isSignup ? 'Create account' : 'Sign in'}
