@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AppearanceControls } from './components/AppearanceControls'
-import { AuthPage, type AuthMode } from './components/AuthPage'
+import { AuthPage, type AuthMode, type FormNotice } from './components/AuthPage'
 import { EvidenceMark } from './components/EvidenceMark'
 import { FeatureReportForm, type FeatureReport } from './components/FeatureReportForm'
 import { NeedsSelector, type AccessNeed } from './components/NeedsSelector'
@@ -18,6 +18,7 @@ import {
 } from './lib/entryAtlasData'
 import { supabase, supabaseConfigured } from './lib/supabaseClient'
 import { summarizeNeedEvidence } from './lib/needEvidence'
+import { friendlyErrorMessage } from './lib/friendlyError'
 import {
   IconChevronRight,
   IconDoor,
@@ -293,7 +294,7 @@ function App() {
   const [route, setRoute] = useState(initialRoute || 'login')
   const [authReady, setAuthReady] = useState(!supabaseConfigured)
   const [authBusy, setAuthBusy] = useState(false)
-  const [authMessage, setAuthMessage] = useState('')
+  const [authMessage, setAuthMessage] = useState<FormNotice | null>(null)
   const [theme, setTheme] = useState<'light' | 'dark'>(displayPreferences.theme)
   const [zoom, setZoom] = useState(displayPreferences.zoom)
   const [searchText, setSearchText] = useState('')
@@ -305,7 +306,7 @@ function App() {
   const [featureReports, setFeatureReports] = useState<FeatureReport[]>(loadFeatureReports)
   const [reviewerUser, setReviewerUser] = useState<{ id: string; email?: string } | null>(null)
   const [reviewerAccess, setReviewerAccess] = useState(false)
-  const [reviewerMessage, setReviewerMessage] = useState('')
+  const [reviewerMessage, setReviewerMessage] = useState<FormNotice | null>(null)
   const [remoteLoading, setRemoteLoading] = useState(supabaseConfigured)
   const [remoteError, setRemoteError] = useState('')
 
@@ -316,7 +317,7 @@ function App() {
       setBuildings(nextBuildings)
       setRemoteError('')
     } catch (error) {
-      setRemoteError(error instanceof Error ? error.message : 'Could not load shared campus information.')
+      setRemoteError(friendlyErrorMessage(error, 'Something went wrong on our side.'))
     } finally {
       setRemoteLoading(false)
     }
@@ -336,7 +337,7 @@ function App() {
     const isCurrent = () => checkId === reviewerCheckRef.current
     setReviewerUser(user)
     setReviewerAccess(false)
-    setReviewerMessage('')
+    setReviewerMessage(null)
     if (!user || !supabaseConfigured) {
       if (supabaseConfigured) setFeatureReports([])
       setAuthReady(true)
@@ -353,7 +354,7 @@ function App() {
       }
     } catch (error) {
       if (!isCurrent()) return
-      setReviewerMessage(error instanceof Error ? error.message : 'Could not check reviewer access.')
+      setReviewerMessage({ tone: 'error', text: friendlyErrorMessage(error, 'Could not check reviewer access. Reload the page to try again.') })
     } finally {
       if (isCurrent()) setAuthReady(true)
     }
@@ -414,7 +415,7 @@ function App() {
   function navigate(nextRoute: string) {
     window.location.hash = `/${nextRoute}`
     setRoute(nextRoute)
-    setAuthMessage('')
+    setAuthMessage(null)
   }
 
   useEffect(() => {
@@ -425,7 +426,7 @@ function App() {
       void loadReviewerReports()
         .then((reports) => { if (active) setFeatureReports(reports) })
         .catch((error: unknown) => {
-          if (active) setReviewerMessage(error instanceof Error ? error.message : 'Could not refresh the report inbox.')
+          if (active) setReviewerMessage({ tone: 'error', text: friendlyErrorMessage(error, 'Could not refresh the report inbox. Reload the page to try again.') })
         })
     }
     const channel = client
@@ -460,9 +461,9 @@ function App() {
           await reviewSharedReport(reportId, decision, check)
           await refreshSharedData()
           setFeatureReports(await loadReviewerReports())
-          setReviewerMessage('Review saved to the shared directory.')
+          setReviewerMessage({ tone: 'success', text: 'Review saved to the shared directory.' })
         } catch (error) {
-          setReviewerMessage(error instanceof Error ? error.message : 'The review could not be saved.')
+          setReviewerMessage({ tone: 'error', text: friendlyErrorMessage(error, 'The review could not be saved. Try again.') })
         }
         return
       }
@@ -470,7 +471,7 @@ function App() {
       const note = check.note.trim() || null
       const url = check.url.trim() || null
       if (decision === 'verified' && !note) {
-        setReviewerMessage('Add your own verification note before marking this Verified.')
+        setReviewerMessage({ tone: 'error', text: 'Add your own verification note before marking this Verified.' })
         return
       }
       setFeatureReports((reports) => {
@@ -550,7 +551,7 @@ function App() {
   async function handleAuth(email: string, password: string, mode: AuthMode) {
     if (!supabase) return
     setAuthBusy(true)
-    setAuthMessage('')
+    setAuthMessage(null)
     try {
       if (mode === 'login') {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
@@ -567,11 +568,11 @@ function App() {
           navigate('directory')
         } else {
           navigate('login')
-          setAuthMessage('Account created. Check your email to confirm your address, then sign in.')
+          setAuthMessage({ tone: 'success', text: 'Account created. Check your email to confirm your address, then sign in.' })
         }
       }
     } catch (error) {
-      setAuthMessage(error instanceof Error ? error.message : 'Account access failed. Please try again.')
+      setAuthMessage({ tone: 'error', text: friendlyErrorMessage(error, mode === 'login' ? 'Could not sign you in. Please try again.' : 'Could not create the account. Please try again.') })
     } finally {
       setAuthBusy(false)
     }
@@ -678,7 +679,9 @@ function App() {
             </div>
             <button className="button" type="button" onClick={() => navigate('directory')}>Back to directory</button>
           </div>
-          {reviewerMessage && <p className="notice" role="status">{reviewerMessage}</p>}
+          {reviewerMessage && (
+            <p className={`notice notice--${reviewerMessage.tone}`} role={reviewerMessage.tone === 'error' ? 'alert' : 'status'}>{reviewerMessage.text}</p>
+          )}
           {renderReports(featureReports, buildings, reviewingReportId, reviewReport)}
           </>}
         </section>,
@@ -712,7 +715,7 @@ function App() {
       {(supabaseConfigured || remoteError) && (
         <div className={`connection-note${remoteError ? ' connection-note--error' : ''}`} role={remoteError ? 'alert' : 'status'}>
           {remoteError
-            ? <>The shared directory could not be loaded: {remoteError} <button className="link-button" type="button" onClick={() => { setRemoteLoading(true); void refreshSharedData() }}>Try again</button></>
+            ? <>The shared directory could not be loaded. {remoteError} <button className="link-button" type="button" onClick={() => { setRemoteLoading(true); void refreshSharedData() }}>Try again</button></>
             : remoteLoading
               ? 'Loading shared entrance information…'
               : 'Shared directory. Reports a reviewer accepts update this information for everyone.'}
