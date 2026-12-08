@@ -129,14 +129,17 @@ create or replace function public.review_correction(
 )
 returns public.correction_reports
 language plpgsql
-security invoker
+-- Runs with the owner's privileges: reviewers have no direct write access to
+-- correction_reports or entrance_features, so this function is the only path
+-- for changing them. The reviewer check below is therefore mandatory.
+security definer
 set search_path = ''
 as $$
 declare
   current_report public.correction_reports;
   result_report public.correction_reports;
 begin
-  if not public.is_entryatlas_reviewer() then
+  if (select auth.uid()) is null or not public.is_entryatlas_reviewer() then
     raise exception 'Reviewer access required' using errcode = '42501';
   end if;
 
@@ -200,7 +203,8 @@ grant select on public.reviewer_roles to authenticated;
 grant insert (building_id, entrance_id, feature_key, feature_label, suggested_value,
   message, source_description, source_url) on public.correction_reports to anon, authenticated;
 grant select on public.correction_reports to authenticated;
-grant update on public.correction_reports, public.entrance_features to authenticated;
+-- No direct UPDATE for anyone: reviewer decisions go through review_correction().
+revoke update on public.correction_reports, public.entrance_features from anon, authenticated;
 revoke all on function public.is_entryatlas_reviewer() from public, anon, authenticated;
 revoke all on function public.review_correction(uuid, public.correction_state) from public, anon, authenticated;
 grant execute on function public.is_entryatlas_reviewer() to authenticated;
@@ -218,11 +222,9 @@ drop policy if exists "Public can read entrance features" on public.entrance_fea
 create policy "Public can read entrance features" on public.entrance_features
   for select to anon, authenticated using (true);
 
+-- Removed: reviewers used to be able to update entrance features directly,
+-- which bypassed review_correction(). Dropped here so re-running cleans up old setups.
 drop policy if exists "Reviewers can update entrance features" on public.entrance_features;
-create policy "Reviewers can update entrance features" on public.entrance_features
-  for update to authenticated
-  using ((select public.is_entryatlas_reviewer()))
-  with check ((select public.is_entryatlas_reviewer()));
 
 drop policy if exists "Reviewers can read their own role" on public.reviewer_roles;
 create policy "Reviewers can read their own role" on public.reviewer_roles
@@ -237,11 +239,8 @@ drop policy if exists "Reviewers can read correction reports" on public.correcti
 create policy "Reviewers can read correction reports" on public.correction_reports
   for select to authenticated using ((select public.is_entryatlas_reviewer()));
 
+-- Removed for the same reason: report status changes go through review_correction().
 drop policy if exists "Reviewers can update correction reports" on public.correction_reports;
-create policy "Reviewers can update correction reports" on public.correction_reports
-  for update to authenticated
-  using ((select public.is_entryatlas_reviewer()))
-  with check ((select public.is_entryatlas_reviewer()));
 
 -- Fictional directory records for the prototype. All access observations start unknown.
 insert into public.buildings (id, name, description, area, image_path) values
