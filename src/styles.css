@@ -59,6 +59,10 @@
   --focus: #2a3fa3;
   --focus-on-dark: #ffc629;
 
+  /* Form fields stay at 16px or more on screen, even with the text-size
+     control below 100%, so iOS does not zoom the page when one gets focus. */
+  --input-font: max(17px, calc(16px / var(--text-zoom, 1)));
+
   --r-s: 6px;
   --r-m: 10px;
   --r-l: 18px;
@@ -368,7 +372,7 @@ h1, h2, h3, h4, p { margin: 0; }
   box-shadow: 6px 6px 0 var(--signal);
 }
 .search-box:focus-within { outline: 3px solid var(--focus); outline-offset: 4px; }
-.search-box input { width: 100%; min-width: 0; height: 56px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 19px; }
+.search-box input { width: 100%; min-width: 0; height: 56px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: max(19px, var(--input-font)); }
 .search-box input::placeholder { color: var(--ink-3); opacity: 1; }
 
 .needs-selector { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -667,45 +671,25 @@ h1, h2, h3, h4, p { margin: 0; }
 }
 .features-title { color: var(--ink); font-size: 17px; font-weight: 700; }
 
-.status-help { position: relative; display: inline-flex; }
-.status-help-trigger {
-  display: inline-grid;
-  width: 44px; height: 44px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink-2);
-  cursor: help;
-  transition: background-color 150ms var(--ease), color 150ms var(--ease);
-}
-.status-help-trigger:hover, .status-help-trigger:focus-visible { background: var(--surface-2); color: var(--ink); }
-.status-help-popover {
-  position: absolute;
-  z-index: 5;
-  right: 0;
-  bottom: calc(100% + 6px);
-  display: grid;
-  width: min(380px, calc(100vw - 32px));
-  gap: 14px;
-  padding: 18px;
-  border: 2px solid var(--ink);
+/* One legend per profile, always visible (not a hover tooltip). */
+.status-legend {
+  margin: 0 0 24px;
+  padding: 16px 20px;
+  border: 2px solid var(--line-strong);
   border-radius: var(--r-l);
   background: var(--surface);
-  box-shadow: 6px 6px 0 var(--signal);
-  color: var(--ink-2);
-  font-size: 15px;
-  line-height: 1.45;
-  opacity: 0;
-  pointer-events: none;
-  visibility: hidden;
-  transform: translateY(4px);
-  transition: opacity 150ms var(--ease), transform 150ms var(--ease), visibility 150ms;
 }
-.status-help-popover > span { display: grid; justify-items: start; gap: 6px; }
-.status-help:hover .status-help-popover,
-.status-help:focus-within .status-help-popover { opacity: 1; pointer-events: auto; visibility: visible; transform: none; }
+.status-legend-title { margin-bottom: 10px; color: var(--ink); font-size: 17px; font-weight: 700; }
+.status-legend ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.status-legend li {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  color: var(--ink-2);
+  font-size: 16px;
+  line-height: 1.45;
+}
 
 .feature-list {
   display: grid;
@@ -783,7 +767,7 @@ h1, h2, h3, h4, p { margin: 0; }
   border-radius: var(--r-m);
   background: var(--surface);
   color: var(--ink);
-  font-size: 17px;
+  font-size: var(--input-font);
   transition: border-color 150ms var(--ease);
 }
 .feature-report-form select:hover,
@@ -884,18 +868,21 @@ h1, h2, h3, h4, p { margin: 0; }
   border-radius: 999px;
 }
 :root[data-theme="dark"] .auth-tabs { border-color: var(--line-strong); }
-.auth-tabs button {
+.auth-tabs a {
+  display: grid;
   min-height: 44px;
+  place-items: center;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--ink-2);
   font-size: 16px;
   font-weight: 700;
+  text-decoration: none;
   transition: background-color 150ms var(--ease), color 150ms var(--ease);
 }
-.auth-tabs button:hover { background: var(--surface-2); color: var(--ink); }
-.auth-tabs button[aria-selected="true"] { background: var(--primary); color: var(--primary-ink); }
+.auth-tabs a:hover { background: var(--surface-2); color: var(--ink); }
+.auth-tabs a[aria-current="page"] { background: var(--primary); color: var(--primary-ink); }
 .auth-form { display: grid; gap: 8px; }
 .auth-form > label { margin-top: 10px; color: var(--ink); font-size: 16px; font-weight: 700; }
 .auth-form > label:first-child { margin-top: 0; }
@@ -913,7 +900,7 @@ h1, h2, h3, h4, p { margin: 0; }
 }
 .auth-input-wrap:hover { border-color: var(--ink-3); }
 .auth-input-wrap:focus-within { border-color: var(--ink); outline: 3px solid var(--focus); outline-offset: 2px; }
-.auth-input-wrap input { width: 100%; min-width: 0; height: 46px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 17px; }
+.auth-input-wrap input { width: 100%; min-width: 0; height: 46px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: var(--input-font); }
 .auth-input-wrap input::placeholder { color: var(--ink-3); opacity: 1; }
 .auth-input-wrap input:disabled { cursor: not-allowed; }
 .password-visibility {
@@ -1080,7 +1067,7 @@ h1, h2, h3, h4, p { margin: 0; }
   .auth-card { padding: 24px; box-shadow: 5px 5px 0 var(--signal); }
   .auth-copy h1 { font-size: 56px; }
   .auth-copy > p:not(.eyebrow) { font-size: 17px; }
-  .auth-legend li { grid-template-columns: 1fr; justify-items: start; gap: 6px; }
+  .auth-legend li, .status-legend li { grid-template-columns: 1fr; justify-items: start; gap: 6px; }
   .review-report { padding: 18px; }
   .review-report:has(.review-status--pending) { box-shadow: 5px 5px 0 var(--signal); }
   .review-report-head { flex-direction: column-reverse; gap: 10px; }

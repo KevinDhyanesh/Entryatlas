@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type MouseEvent } from 'react'
 import { IconEye, IconEyeOff, IconLock, IconMail } from '@tabler/icons-react'
 import { EvidenceMark } from './EvidenceMark'
 
@@ -28,6 +28,11 @@ export function AuthPage({ mode, busy, configured, message, onModeChange, onSubm
 
   const isSignup = mode === 'signup'
 
+  function switchMode(event: MouseEvent<HTMLAnchorElement>, nextMode: AuthMode) {
+    event.preventDefault()
+    onModeChange(nextMode)
+  }
+
   return (
     <section className="auth-page" aria-labelledby="auth-title">
       <div className="auth-copy">
@@ -47,16 +52,15 @@ export function AuthPage({ mode, busy, configured, message, onModeChange, onSubm
           <p>Sign in or create an account to open the campus directory.</p>
         </div>
 
-        <div className="auth-tabs" role="tablist" aria-label="Account access">
-          <button id="auth-tab-login" type="button" role="tab" aria-selected={!isSignup} aria-controls="auth-panel" onClick={() => onModeChange('login')}>Sign in</button>
-          <button id="auth-tab-signup" type="button" role="tab" aria-selected={isSignup} aria-controls="auth-panel" onClick={() => onModeChange('signup')}>Create account</button>
-        </div>
+        {/* Two plain links, one per page. Tabs would need a tab panel and arrow-key handling. */}
+        <nav className="auth-tabs" aria-label="Account access">
+          <a href="#/login" aria-current={isSignup ? undefined : 'page'} onClick={(event) => switchMode(event, 'login')}>Sign in</a>
+          <a href="#/signup" aria-current={isSignup ? 'page' : undefined} onClick={(event) => switchMode(event, 'signup')}>Create account</a>
+        </nav>
 
         <form
-          id="auth-panel"
           className="auth-form"
-          role="tabpanel"
-          aria-labelledby={isSignup ? 'auth-tab-signup' : 'auth-tab-login'}
+          aria-label={isSignup ? 'Create account' : 'Sign in'}
           onSubmit={(event) => void submit(event)}
         >
           <label htmlFor="account-email">Email</label>

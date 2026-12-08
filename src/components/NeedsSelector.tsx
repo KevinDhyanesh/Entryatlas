@@ -11,14 +11,14 @@ import {
 } from '@tabler/icons-react'
 
 export const needOptions = [
-  { id: 'stepFree', label: 'Step-free access', description: 'Steps, ramps, and level entrances.', icon: IconWheelchair },
-  { id: 'automaticDoor', label: 'Automatic door', description: 'Doors that open automatically.', icon: IconDoor },
-  { id: 'steps', label: 'Stairs', description: 'Steps or raised thresholds at an entrance.', icon: IconStairs },
-  { id: 'ramp', label: 'Ramps', description: 'Ramps at or near an entrance.', icon: IconArrowRampRight },
-  { id: 'handrail', label: 'Handrails', description: 'Handrails near steps or on ramps.', icon: IconHandStop },
-  { id: 'lift', label: 'Lift access', description: 'Lifts and the floors they serve.', icon: IconElevator },
-  { id: 'tactileWayfinding', label: 'Tactile wayfinding', description: 'Tactile signs or guiding surfaces.', icon: IconBraille },
-  { id: 'audioInformation', label: 'Audio information', description: 'Audio announcements or guides.', icon: IconVolume },
+  { id: 'stepFree', label: 'Step-free access', icon: IconWheelchair },
+  { id: 'automaticDoor', label: 'Automatic door', icon: IconDoor },
+  { id: 'steps', label: 'Stairs', icon: IconStairs },
+  { id: 'ramp', label: 'Ramps', icon: IconArrowRampRight },
+  { id: 'handrail', label: 'Handrails', icon: IconHandStop },
+  { id: 'lift', label: 'Lift access', icon: IconElevator },
+  { id: 'tactileWayfinding', label: 'Tactile wayfinding', icon: IconBraille },
+  { id: 'audioInformation', label: 'Audio information', icon: IconVolume },
 ] as const
 
 export type AccessNeed = (typeof needOptions)[number]['id']
@@ -41,7 +41,7 @@ export function NeedsSelector({ selectedNeeds, onChange }: NeedsSelectorProps) {
   function renderOption(option: (typeof needOptions)[number]) {
     const Icon = option.icon
     return (
-      <label className="need-option" key={option.id} title={option.description}>
+      <label className="need-option" key={option.id}>
         <input
           type="checkbox"
           checked={selectedNeeds.includes(option.id)}
