@@ -83,6 +83,7 @@ create table if not exists public.correction_reports (
   submitted_at timestamptz not null default now(),
   reviewed_at timestamptz,
   reviewer_id uuid references auth.users(id) on delete set null,
+  submitted_by uuid default auth.uid() references auth.users(id) on delete set null,
   constraint correction_entrance_matches_building
     foreign key (entrance_id, building_id)
     references public.entrances(id, building_id) on delete cascade,
@@ -96,8 +97,33 @@ create table if not exists public.correction_reports (
   ),
   constraint report_source_url_is_web_url check (
     source_url is null or source_url ~* '^https?://'
+  ),
+  constraint report_source_description_length check (
+    source_description is null or char_length(source_description) <= 240
+  ),
+  constraint report_source_url_length check (
+    source_url is null or char_length(source_url) <= 2000
   )
 );
+
+-- Re-running on an older project: add what the table above now creates.
+alter table public.correction_reports
+  add column if not exists submitted_by uuid default auth.uid()
+    references auth.users(id) on delete set null;
+
+do $$ begin
+  alter table public.correction_reports
+    add constraint report_source_description_length
+    check (source_description is null or char_length(source_description) <= 240);
+exception when duplicate_object then null;
+end $$;
+
+do $$ begin
+  alter table public.correction_reports
+    add constraint report_source_url_length
+    check (source_url is null or char_length(source_url) <= 2000);
+exception when duplicate_object then null;
+end $$;
 
 create index if not exists entrances_building_id_idx on public.entrances(building_id);
 create index if not exists entrance_features_entrance_idx on public.entrance_features(entrance_id, display_order);
@@ -108,6 +134,7 @@ create index if not exists correction_reports_entrance_feature_idx on public.cor
 create index if not exists correction_reports_reviewer_idx on public.correction_reports(reviewer_id);
 create index if not exists entrance_features_checked_by_idx on public.entrance_features(checked_by);
 create index if not exists reviewer_roles_granted_by_idx on public.reviewer_roles(granted_by);
+create index if not exists correction_reports_submitted_by_idx on public.correction_reports(submitted_by, submitted_at desc);
 
 create or replace function public.is_entryatlas_reviewer()
 returns boolean
@@ -206,6 +233,60 @@ begin
 end;
 $$;
 
+create or replace function public.prepare_correction_report()
+returns trigger
+language plpgsql
+-- Runs with the owner's privileges so it can count the submitter's earlier
+-- reports, which ordinary users cannot read.
+security definer
+set search_path = ''
+as $$
+declare
+  submitter uuid := (select auth.uid());
+  canonical_label text;
+  recent_reports integer;
+begin
+  -- The submitter is always the signed-in user, whatever the client sent.
+  new.submitted_by := submitter;
+
+  -- The label reviewers see always comes from the feature that will change.
+  select feature.feature_label into canonical_label
+  from public.entrance_features as feature
+  where feature.entrance_id = new.entrance_id
+    and feature.feature_key = new.feature_key;
+
+  if canonical_label is null then
+    raise exception 'This entrance feature does not exist' using errcode = '23503';
+  end if;
+  new.feature_label := canonical_label;
+
+  -- Rate limit: at most 10 reports per user in any rolling hour. The advisory
+  -- lock serialises one user's concurrent inserts so they cannot race past it.
+  if submitter is not null then
+    perform pg_advisory_xact_lock(hashtextextended('entryatlas-report:' || submitter::text, 0));
+
+    select count(*) into recent_reports
+    from public.correction_reports as report
+    where report.submitted_by = submitter
+      and report.submitted_at > now() - interval '1 hour';
+
+    if recent_reports >= 10 then
+      raise exception 'You have sent 10 reports in the last hour. Please try again later.'
+        using errcode = '54000';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.prepare_correction_report() from public, anon, authenticated;
+
+drop trigger if exists prepare_correction_report on public.correction_reports;
+create trigger prepare_correction_report
+  before insert on public.correction_reports
+  for each row execute function public.prepare_correction_report();
+
 alter table public.buildings enable row level security;
 alter table public.entrances enable row level security;
 alter table public.entrance_features enable row level security;
@@ -217,8 +298,10 @@ revoke all on public.buildings, public.entrances, public.entrance_features,
 
 grant select on public.buildings, public.entrances, public.entrance_features to anon, authenticated;
 grant select on public.reviewer_roles to authenticated;
+-- Only signed-in users may submit reports. feature_label stays in the column grant
+-- so older clients that still send it keep working; a trigger overwrites it.
 grant insert (building_id, entrance_id, feature_key, feature_label, suggested_value,
-  message, source_description, source_url) on public.correction_reports to anon, authenticated;
+  message, source_description, source_url) on public.correction_reports to authenticated;
 grant select on public.correction_reports to authenticated;
 -- No direct UPDATE for anyone: reviewer decisions go through review_correction().
 revoke update on public.correction_reports, public.entrance_features from anon, authenticated;
@@ -247,10 +330,17 @@ drop policy if exists "Reviewers can read their own role" on public.reviewer_rol
 create policy "Reviewers can read their own role" on public.reviewer_roles
   for select to authenticated using (user_id = (select auth.uid()));
 
+-- Replaced: anonymous visitors used to be able to submit reports.
 drop policy if exists "Visitors can submit pending reports" on public.correction_reports;
-create policy "Visitors can submit pending reports" on public.correction_reports
-  for insert to anon, authenticated
-  with check (status = 'pending' and reviewed_at is null and reviewer_id is null);
+drop policy if exists "Signed-in users can submit pending reports" on public.correction_reports;
+create policy "Signed-in users can submit pending reports" on public.correction_reports
+  for insert to authenticated
+  with check (
+    submitted_by = (select auth.uid())
+    and status = 'pending'
+    and reviewed_at is null
+    and reviewer_id is null
+  );
 
 drop policy if exists "Reviewers can read correction reports" on public.correction_reports;
 create policy "Reviewers can read correction reports" on public.correction_reports
