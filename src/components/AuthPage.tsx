@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { IconArrowRight, IconEye, IconEyeOff, IconLock, IconMail } from '@tabler/icons-react'
+import { IconEye, IconEyeOff, IconLock, IconMail } from '@tabler/icons-react'
+import { EvidenceMark } from './EvidenceMark'
 
 export type AuthMode = 'login' | 'signup'
 
@@ -28,31 +29,37 @@ export function AuthPage({ mode, busy, configured, message, onModeChange, onSubm
   return (
     <section className="auth-page" aria-labelledby="auth-title">
       <div className="auth-copy">
-        <p className="eyebrow">CEDAR BAY UNIVERSITY</p>
-        <h1>Know the entrance before you arrive.</h1>
-        <p>Find useful building and entrance details before you set out, with information designed around access needs.</p>
-        <div className="auth-trust-note">
-          <span className="auth-trust-mark" aria-hidden="true">EA</span>
-          <span>Clear access details. Better prepared visits.</span>
-        </div>
+        <p className="eyebrow">Cedar Bay University</p>
+        <h1>Know the entrance before you arrive</h1>
+        <p>Steps, ramps, doors and lifts at each building entrance, and how sure we are about each one.</p>
+        <ul className="auth-legend" aria-label="How each detail is labelled">
+          <li><EvidenceMark status="verified" /><span>A reviewer checked it and recorded when</span></li>
+          <li><EvidenceMark status="reported" /><span>Someone shared it, not checked yet</span></li>
+          <li><EvidenceMark status="unknown" /><span>No reliable information, so not a yes or a no</span></li>
+        </ul>
       </div>
 
       <div className="auth-card">
         <div className="auth-card-heading">
-          <p className="eyebrow">ENTRYATLAS ACCOUNT</p>
-          <h2 id="auth-title">{isSignup ? 'Create your account' : 'Welcome back'}</h2>
-          <p>{isSignup ? 'Sign up to explore campus entrance information.' : 'Sign in to continue to the campus directory.'}</p>
+          <h2 id="auth-title">Your EntryAtlas account</h2>
+          <p>Sign in or create an account to open the campus directory.</p>
         </div>
 
         <div className="auth-tabs" role="tablist" aria-label="Account access">
-          <button type="button" role="tab" aria-selected={!isSignup} onClick={() => onModeChange('login')}>Sign in</button>
-          <button type="button" role="tab" aria-selected={isSignup} onClick={() => onModeChange('signup')}>Create account</button>
+          <button id="auth-tab-login" type="button" role="tab" aria-selected={!isSignup} aria-controls="auth-panel" onClick={() => onModeChange('login')}>Sign in</button>
+          <button id="auth-tab-signup" type="button" role="tab" aria-selected={isSignup} aria-controls="auth-panel" onClick={() => onModeChange('signup')}>Create account</button>
         </div>
 
-        <form className="auth-form" onSubmit={(event) => void submit(event)}>
-          <label htmlFor="account-email">Email address</label>
+        <form
+          id="auth-panel"
+          className="auth-form"
+          role="tabpanel"
+          aria-labelledby={isSignup ? 'auth-tab-signup' : 'auth-tab-login'}
+          onSubmit={(event) => void submit(event)}
+        >
+          <label htmlFor="account-email">Email</label>
           <div className="auth-input-wrap">
-            <IconMail size={18} aria-hidden="true" />
+            <IconMail size={18} stroke={1.75} aria-hidden="true" />
             <input
               id="account-email"
               name="email"
@@ -68,7 +75,7 @@ export function AuthPage({ mode, busy, configured, message, onModeChange, onSubm
 
           <label htmlFor="account-password">Password</label>
           <div className="auth-input-wrap">
-            <IconLock size={18} aria-hidden="true" />
+            <IconLock size={18} stroke={1.75} aria-hidden="true" />
             <input
               id="account-password"
               name="password"
@@ -76,7 +83,7 @@ export function AuthPage({ mode, busy, configured, message, onModeChange, onSubm
               autoComplete={isSignup ? 'new-password' : 'current-password'}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder={isSignup ? 'At least 8 characters' : 'Enter your password'}
+              aria-describedby={isSignup ? 'password-hint' : undefined}
               minLength={isSignup ? 8 : undefined}
               required
               disabled={!configured || busy}
@@ -88,20 +95,19 @@ export function AuthPage({ mode, busy, configured, message, onModeChange, onSubm
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               disabled={!configured || busy}
             >
-              {showPassword ? <IconEyeOff size={18} aria-hidden="true" /> : <IconEye size={18} aria-hidden="true" />}
+              {showPassword ? <IconEyeOff size={18} stroke={1.75} aria-hidden="true" /> : <IconEye size={18} stroke={1.75} aria-hidden="true" />}
             </button>
           </div>
 
-          {isSignup && <p className="auth-hint">Use a password with at least 8 characters.</p>}
-          {!configured && <p className="auth-message auth-message--error" role="alert">Account access needs Supabase settings in the local environment before anyone can sign in.</p>}
-          {message && <p className="auth-message" role="status">{message}</p>}
+          {isSignup && <p className="auth-hint" id="password-hint">At least 8 characters</p>}
+          {!configured && <p className="notice notice--error" role="alert">Sign-in is off. Add the Supabase settings to the local environment to turn it on.</p>}
+          {message && <p className="notice" role="status">{message}</p>}
 
-          <button className="auth-submit" type="submit" disabled={!configured || busy}>
-            {busy ? 'Please wait…' : isSignup ? 'Create account' : 'Sign in'}
-            {!busy && <IconArrowRight size={18} aria-hidden="true" />}
+          <button className="button button--primary button--wide" type="submit" disabled={!configured || busy}>
+            {busy ? (isSignup ? 'Creating account…' : 'Signing in…') : isSignup ? 'Create account' : 'Sign in'}
           </button>
         </form>
-        <p className="auth-privacy">Your password is handled securely by Supabase Auth and is never saved in this browser as readable text.</p>
+        <p className="auth-privacy">Supabase Auth handles your password. This browser never stores it as readable text.</p>
       </div>
     </section>
   )

@@ -1,6 +1,7 @@
 import {
   IconArrowRampRight,
   IconBraille,
+  IconChevronDown,
   IconDoor,
   IconElevator,
   IconHandStop,
@@ -34,41 +35,36 @@ export function NeedsSelector({ selectedNeeds, onChange }: NeedsSelectorProps) {
       : selectedNeeds.filter((selectedNeed) => selectedNeed !== need))
   }
 
+  const moreOptions = needOptions.slice(4)
+  const moreSelected = moreOptions.filter((option) => selectedNeeds.includes(option.id)).length
+
+  function renderOption(option: (typeof needOptions)[number]) {
+    const Icon = option.icon
+    return (
+      <label className="need-option" key={option.id} title={option.description}>
+        <input
+          type="checkbox"
+          checked={selectedNeeds.includes(option.id)}
+          onChange={(event) => handleChange(option.id, event.target.checked)}
+        />
+        <Icon aria-hidden="true" size={18} stroke={1.75} />
+        <span>{option.label}</span>
+      </label>
+    )
+  }
+
   return (
     <fieldset className="needs-selector">
-      <legend>What would you like information about?</legend>
+      <legend>Compare buildings by what you need</legend>
       <div className="needs-options">
-        {needOptions.slice(0, 4).map((option) => {
-          const Icon = option.icon
-          return (
-            <label className="need-option" key={option.id} title={option.description}>
-              <input
-                type="checkbox"
-                checked={selectedNeeds.includes(option.id)}
-                onChange={(event) => handleChange(option.id, event.target.checked)}
-              />
-              <Icon aria-hidden="true" size={21} stroke={1.7} />
-              <span>{option.label}</span>
-            </label>
-          )
-        })}
+        {needOptions.slice(0, 4).map(renderOption)}
         <details className="more-needs">
-          <summary><span aria-hidden="true">···</span> More</summary>
+          <summary>
+            More needs{moreSelected > 0 && <span className="count"> ({moreSelected} on)</span>}
+            <IconChevronDown aria-hidden="true" size={16} stroke={1.75} />
+          </summary>
           <div className="more-needs-list">
-            {needOptions.slice(4).map((option) => {
-              const Icon = option.icon
-              return (
-                <label className="need-option" key={option.id} title={option.description}>
-                  <input
-                    type="checkbox"
-                    checked={selectedNeeds.includes(option.id)}
-                    onChange={(event) => handleChange(option.id, event.target.checked)}
-                  />
-                  <Icon aria-hidden="true" size={21} stroke={1.7} />
-                  <span>{option.label}</span>
-                </label>
-              )
-            })}
+            {moreOptions.map(renderOption)}
           </div>
         </details>
       </div>
