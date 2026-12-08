@@ -27,15 +27,25 @@ A campus entrance guide designed to help visitors, especially disabled visitors,
 
 ## App preview
 
-![EntryAtlas directory with the North Library profile and entrance information](docs/entryatlas-app-preview.png)
+EntryAtlas uses a wayfinding-signage design taken from the signs visitors already follow around a campus. The building list is a dark directory board, a strip of yellow tactile-paving dots runs under the header, and each entrance opens with a sign-style plate. Reading text is set in Atkinson Hyperlegible Next, a typeface drawn for low-vision readers, and headings in a condensed Bricolage Grotesque.
 
-*The campus, building images, and entrance statuses shown here are fictional demonstration content.*
+![Campus directory on desktop: the dark building board on the left with North Library highlighted in yellow, and the North Library profile with its photo and entrance feature tiles on the right](docs/screenshots/directory-desktop.jpg)
 
-![North Library after demo review, with Step-free access reported and the reviewer inbox visible](docs/entryatlas-review-state.png)
+*The campus, building images, entrance details and reports in these screenshots are fictional sample content.*
 
-*After demo review: the accepted Step-free access report is shown as Reported; the inbox also shows a rejected report.*
+| Sign in | Reviewer inbox |
+|---|---|
+| ![Sign-in page: a navy panel with the headline "Know the entrance before you arrive" and the three evidence badges, beside the sign-in form](docs/screenshots/login-desktop.jpg) | ![Reviewer inbox with two pending reports outlined in yellow, each with the reported value, the visitor's note and the verification form](docs/screenshots/reviewer-desktop.jpg) |
 
-The interface uses a wayfinding-signage look: a dark directory board for the building list, yellow tactile-paving accents, sign-plate entrance headings, Atkinson Hyperlegible Next for reading and Bricolage Grotesque for headings. Before and after screenshots of the redesign are in [`docs/ui-redesign/`](docs/ui-redesign/); the earlier refresh is in [`docs/ui-refresh/`](docs/ui-refresh/).
+| Comparing by need | Dark theme |
+|---|---|
+| ![Directory with the Step-free access and Automatic door needs turned on, showing what is recorded for each need under every building in the list](docs/screenshots/directory-needs-desktop.jpg) | ![Campus directory in the dark theme, with the yellow highlight and badges kept](docs/screenshots/directory-dark-desktop.jpg) |
+
+| Phone: directory | Phone: suggest a correction | Phone: reviewer inbox |
+|---|---|---|
+| ![Directory on a phone: headline, search, need filters, the building board and the building profile in one column](docs/screenshots/directory-mobile.jpg) | ![Correction form open under an entrance on a phone, with the Feature and What did you observe fields](docs/screenshots/correction-form-mobile.jpg) | ![Reviewer inbox on a phone, with the status badge above each report](docs/screenshots/reviewer-mobile.jpg) |
+
+Every detail carries an evidence badge with its own shape as well as its own colour and icon: **Verified** is filled, **Reported** has a solid outline and **Unknown** a dashed outline. Before and after captures of the redesign are in [`docs/ui-redesign/`](docs/ui-redesign/), and the earlier refresh is in [`docs/ui-refresh/`](docs/ui-refresh/).
 
 ## Visitor workflow
 
@@ -51,14 +61,14 @@ The interface uses a wayfinding-signage look: a dark directory board for the bui
 |---|---|
 | **Accounts** | Sign up and sign in using Supabase Auth. Email confirmation follows the Supabase project setting. |
 | **Building directory** | Search 10 fictional campus buildings and open a building profile after signing in. |
-| **Access information** | Review each entrance feature's value (**Present**, **Not present**, **Limited**, or **Unknown**) separately from its evidence status (**Reported**, **Verified**, or **Unknown**). |
-| **Access needs** | Select common needs such as step-free access, automatic doors, stairs, ramps, handrails, lift access, tactile wayfinding, and audio information to surface corresponding recorded details. |
+| **Access information** | Review each entrance feature's value (**Available**, **Not available**, **Limited or conditional**, or **Not recorded**) separately from its evidence status (**Verified**, **Reported**, or **Unknown**). |
+| **Access needs** | Select common needs such as step-free access, automatic doors, stairs, ramps, handrails, lift access, tactile wayfinding, and audio information to see what is recorded for each one under every building in the list. |
 | **Corrections** | Submit an entrance-specific observation with a suggested value, details, source description, and optional source link. |
 | **Review workflow** | Reports enter a shared pending queue. Reviewers can publish them as **Reported**, independently mark them **Verified**, or reject them. |
 | **Evidence dates** | Show the date an observation was reported, the date a reviewer checked it, and its information source when available. |
 | **Illustrative imagery** | View building images to help distinguish profiles. Images are illustrative and are not evidence about a real entrance. |
-| **Display preferences** | Switch between light and dark themes and adjust page zoom. Preferences are saved in the current browser. |
-| **Responsive interface** | Use the directory on desktop or smaller screens, with keyboard focus indicators and reduced-motion support. |
+| **Display preferences** | Switch between light and dark themes and adjust text size from 85% to 120%. Preferences are saved in the current browser. |
+| **Responsive interface** | Use the directory on desktop or on phones down to 320px wide. Text meets WCAG AA contrast in both themes, controls are at least 44px tall, focus is always visible, a skip link leads to the main content, and motion is turned off when the system asks for reduced motion. |
 
 ## Architecture
 
@@ -83,7 +93,7 @@ Accepting a report as **Reported** updates the shared feature record without cla
 |---|---|
 | UI | React 19, TypeScript |
 | Development and build | Vite 8 |
-| Styling | CSS |
+| Styling | CSS, with Atkinson Hyperlegible Next and Bricolage Grotesque from Fontsource |
 | Icons | Tabler Icons |
 | Accounts and reviewer authentication | Supabase Auth |
 | Shared database and updates | Supabase Postgres and Realtime |
@@ -168,7 +178,7 @@ The current goal is to demonstrate how visitors might find entrance information 
 | Display entrance feature evidence labels | Implemented as demonstration content |
 | Submit and review shared corrections | Implemented with Supabase |
 | Reviewer authentication and role checks | Implemented; reviewer accounts must be assigned in Supabase |
-| Dark mode and page zoom controls | Implemented; preferences are saved in the browser |
+| Dark mode and text size controls | Implemented; preferences are saved in the browser |
 | Surveyed campus information and update ownership | Not implemented |
 | Real-world accessibility evaluation and pilot | Not implemented |
 
@@ -179,7 +189,7 @@ The current goal is to demonstrate how visitors might find entrance information 
 src/
   App.tsx                    Directory, account routing, and reviewer workflow
   components/
-    AppearanceControls.tsx   Theme and page zoom controls
+    AppearanceControls.tsx   Theme and text size controls
     AuthPage.tsx             Sign-in and sign-up screens
     EvidenceMark.tsx         Evidence status marker (Reported, Verified, Unknown)
     FeatureReportForm.tsx    Visitor correction form
@@ -206,7 +216,9 @@ scripts/
   test-db.sh                 Builds a throwaway database from the migrations and runs the pgTAP tests
   supabase-shim.sql          The Supabase pieces (roles, auth.uid()) the tests need on plain PostgreSQL
 .github/workflows/ci.yml     Type check, lint, unit tests, build, and database tests on every PR
-docs/                        README screenshots; ui-redesign/ and ui-refresh/ hold before and after captures
+docs/
+  screenshots/               Current screenshots used in this README
+  ui-redesign/, ui-refresh/  Before and after captures of each interface update
 ```
 
 ## Checks
