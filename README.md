@@ -67,7 +67,7 @@ Every detail carries an evidence badge with its own shape as well as its own col
 | **Review workflow** | Reports enter a shared pending queue. Reviewers can publish them as **Reported**, independently mark them **Verified**, or reject them. |
 | **Evidence dates** | Show the date an observation was reported, the date a reviewer checked it, and its information source when available. |
 | **Illustrative imagery** | View building images to help distinguish profiles. Images are illustrative and are not evidence about a real entrance. |
-| **Display preferences** | Switch between light and dark themes and adjust text size from 85% to 120%. Preferences are saved in the current browser. |
+| **Display preferences** | The theme follows the system's light or dark setting until you pick one with the theme button, and lines and secondary text get stronger when the system asks for more contrast. Text size goes from 90% to 160%; it resizes the text (all font sizes are in rem) so the layout reflows instead of the whole page zooming, and it also follows the browser's own text-size setting. Choices are saved in the current browser. |
 | **Responsive interface** | Use the directory on desktop or on phones down to 320px wide. Text meets WCAG AA contrast in both themes, controls are at least 44px tall, focus is always visible, a skip link leads to the main content, and motion is turned off when the system asks for reduced motion. |
 
 ## Architecture
@@ -178,7 +178,7 @@ The current goal is to demonstrate how visitors might find entrance information 
 | Display entrance feature evidence labels | Implemented as demonstration content |
 | Submit and review shared corrections | Implemented with Supabase |
 | Reviewer authentication and role checks | Implemented; reviewer accounts must be assigned in Supabase |
-| Dark mode and text size controls | Implemented; preferences are saved in the browser |
+| Dark mode and text size controls | Implemented; follows the system theme and contrast settings, and saves choices in the browser |
 | Surveyed campus information and update ownership | Not implemented |
 | Real-world accessibility evaluation and pilot | Not implemented |
 
