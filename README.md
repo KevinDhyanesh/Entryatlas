@@ -35,7 +35,7 @@ A campus entrance guide designed to help visitors, especially disabled visitors,
 
 *After demo review: the accepted Step-free access report is shown as Reported; the inbox also shows a rejected report.*
 
-Before and after screenshots of the latest interface refresh (light, dark, mobile, sign-in and reviewer views) are in [`docs/ui-refresh/`](docs/ui-refresh/).
+The interface uses a wayfinding-signage look: a dark directory board for the building list, yellow tactile-paving accents, sign-plate entrance headings, Atkinson Hyperlegible Next for reading and Bricolage Grotesque for headings. Before and after screenshots of the redesign are in [`docs/ui-redesign/`](docs/ui-redesign/); the earlier refresh is in [`docs/ui-refresh/`](docs/ui-refresh/).
 
 ## Visitor workflow
 
@@ -131,10 +131,10 @@ supabase migration repair --status applied 20261107000000 20261208000100 2026120
 Then configure the project:
 
 1. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`.
-2. In Supabase **Integrations → Data API**, expose `buildings`, `entrances`, `entrance_features`, `correction_reports`, and `entrance_feature_history`, plus the `is_entryatlas_reviewer` and `review_correction` functions. The migrations enable row-level security and grant only the required operations.
-3. In **Authentication → URL Configuration**, add the local and deployed app URLs to the redirect allow list.
-4. In **Authentication → Sign In / Providers → Email**, choose whether to require email confirmation. Disabling confirmation allows sign-in without proving email ownership.
-5. In **Authentication → Users**, create a reviewer account. Then add that account to `public.reviewer_roles` from the SQL Editor:
+2. In Supabase **Integrations > Data API**, expose `buildings`, `entrances`, `entrance_features`, `correction_reports`, and `entrance_feature_history`, plus the `is_entryatlas_reviewer` and `review_correction` functions. The migrations enable row-level security and grant only the required operations.
+3. In **Authentication > URL Configuration**, add the local and deployed app URLs to the redirect allow list.
+4. In **Authentication > Sign In / Providers > Email**, choose whether to require email confirmation. Disabling confirmation allows sign-in without proving email ownership.
+5. In **Authentication > Users**, create a reviewer account. Then add that account to `public.reviewer_roles` from the SQL Editor:
 
    ```sql
    insert into public.reviewer_roles (user_id)
@@ -206,7 +206,7 @@ scripts/
   test-db.sh                 Builds a throwaway database from the migrations and runs the pgTAP tests
   supabase-shim.sql          The Supabase pieces (roles, auth.uid()) the tests need on plain PostgreSQL
 .github/workflows/ci.yml     Type check, lint, unit tests, build, and database tests on every PR
-docs/                        README screenshots; ui-refresh/ holds before and after captures
+docs/                        README screenshots; ui-redesign/ and ui-refresh/ hold before and after captures
 ```
 
 ## Checks

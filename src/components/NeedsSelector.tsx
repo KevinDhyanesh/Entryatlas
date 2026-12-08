@@ -47,6 +47,7 @@ export function NeedsSelector({ selectedNeeds, onChange }: NeedsSelectorProps) {
           checked={selectedNeeds.includes(option.id)}
           onChange={(event) => handleChange(option.id, event.target.checked)}
         />
+        <span className="need-check" aria-hidden="true" />
         <Icon aria-hidden="true" size={18} stroke={1.75} />
         <span>{option.label}</span>
       </label>
