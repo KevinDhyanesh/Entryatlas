@@ -28,6 +28,8 @@ type EntranceFeatureRow = {
   observation: string | null
   source_description: string | null
   source_url: string | null
+  verification_note: string | null
+  verification_url: string | null
   checked_at: string | null
   reported_at: string | null
   last_reviewed_at: string | null
@@ -46,6 +48,9 @@ type CorrectionReportRow = {
   status: FeatureReport['reviewStatus']
   submitted_at: string
   reviewed_at: string | null
+  verification_note: string | null
+  verification_url: string | null
+  superseded_by: string | null
 }
 
 function requireSupabase() {
@@ -62,6 +67,8 @@ function toFeature(row: EntranceFeatureRow): DemoFeature {
     observation: row.observation,
     sourceDescription: row.source_description,
     sourceUrl: row.source_url,
+    verificationNote: row.verification_note,
+    verificationUrl: row.verification_url,
     checkedAt: row.checked_at,
     reportedAt: row.reported_at,
     lastReviewedAt: row.last_reviewed_at,
@@ -75,7 +82,7 @@ export async function loadSharedDirectory(): Promise<DemoBuilding[]> {
     client.from('entrances').select('id,building_id,label,location_description'),
     client
       .from('entrance_features')
-      .select('id,entrance_id,feature_key,feature_label,display_order,access_value,evidence_status,observation,source_description,source_url,checked_at,reported_at,last_reviewed_at')
+      .select('id,entrance_id,feature_key,feature_label,display_order,access_value,evidence_status,observation,source_description,source_url,verification_note,verification_url,checked_at,reported_at,last_reviewed_at')
       .order('display_order'),
   ])
 
@@ -116,6 +123,9 @@ function toReport(row: CorrectionReportRow): FeatureReport {
     reviewStatus: row.status,
     submittedAt: row.submitted_at,
     reviewedAt: row.reviewed_at,
+    verificationNote: row.verification_note,
+    verificationUrl: row.verification_url,
+    supersededBy: row.superseded_by,
   }
 }
 
@@ -138,7 +148,7 @@ export async function submitSharedReport(
 export async function loadReviewerReports(): Promise<FeatureReport[]> {
   const { data, error } = await requireSupabase()
     .from('correction_reports')
-    .select('id,building_id,entrance_id,feature_key,feature_label,suggested_value,message,source_description,source_url,status,submitted_at,reviewed_at')
+    .select('id,building_id,entrance_id,feature_key,feature_label,suggested_value,message,source_description,source_url,status,submitted_at,reviewed_at,verification_note,verification_url,superseded_by')
     .order('submitted_at', { ascending: false })
   if (error) throw error
   return ((data ?? []) as CorrectionReportRow[]).map(toReport)
@@ -161,13 +171,24 @@ export async function signOutReviewer() {
   if (error) throw error
 }
 
+export type ReviewDecision = 'reported' | 'verified' | 'rejected'
+
+export type ReviewerCheck = {
+  // What the reviewer checked themselves, and how. Required for Verified.
+  note: string
+  url: string
+}
+
 export async function reviewSharedReport(
   reportId: string,
-  decision: 'reported' | 'verified' | 'rejected',
+  decision: ReviewDecision,
+  check: ReviewerCheck,
 ) {
   const { error } = await requireSupabase().rpc('review_correction', {
     report_id: reportId,
     decision,
+    verification_note: check.note.trim() || undefined,
+    verification_url: check.url.trim() || undefined,
   })
   if (error) throw error
 }

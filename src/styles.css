@@ -162,6 +162,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .review-status--reported, .review-status--verified { color: var(--good); }
 .review-status--rejected { color: #a9502d; }
 .review-actions { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 10px; }
+.review-status--superseded { color: var(--muted); }
+.review-check { display: grid; grid-column: 1 / -1; gap: 6px; }
+.review-check label { color: var(--ink); font-size: 12px; font-weight: 650; }
+.review-check label span { color: var(--muted); font-weight: 500; }
+.review-check textarea, .review-check input { width: 100%; min-height: 40px; padding: 10px 11px; border: 1px solid #cbd3ce; border-radius: 4px; background: var(--paper); color: var(--ink); font: inherit; font-size: 16px; }
+.review-check textarea { min-height: 72px; resize: vertical; }
+.review-check .review-actions { margin-top: 4px; align-items: center; }
+.review-saving { color: var(--muted); font-size: 12px; }
 .review-actions button { padding: 8px 11px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--ink); font-size: 11px; font-weight: 650; cursor: pointer; }
 .review-actions button:first-child { border-color: var(--forest); background: var(--forest); color: #fff; }
 .review-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -446,6 +454,8 @@ body { font-size: 15px; }
 :root[data-theme="dark"] .feature-report-form select,
 :root[data-theme="dark"] .feature-report-form textarea,
 :root[data-theme="dark"] .feature-report-form input,
+:root[data-theme="dark"] .review-check textarea,
+:root[data-theme="dark"] .review-check input,
 :root[data-theme="dark"] .reviewer-login input { border-color: var(--line); background: #111b18; color: var(--ink); }
 :root[data-theme="dark"] .auth-card { box-shadow: 0 16px 46px rgb(0 0 0 / 24%); }
 :root[data-theme="dark"] .auth-input-wrap { border-color: var(--line); background: #111b18; }
