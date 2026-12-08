@@ -15,11 +15,10 @@
 --   * feature_label is copied from entrance_features by the database; any value
 --     the client sends is ignored.
 --
--- Safe to run more than once. Run it in the Supabase SQL Editor for an existing
--- project, after supabase/updates/2026-12-08-protect-verified-features.sql.
--- Fresh projects get the same result from supabase/setup.sql.
+-- Safe to run more than once. Applied in filename order by the Supabase CLI
+-- (supabase db push / supabase db reset); the CLI wraps each file in a
+-- transaction.
 
-begin;
 
 alter table public.correction_reports
   add column if not exists submitted_by uuid default auth.uid()
@@ -113,4 +112,3 @@ create policy "Signed-in users can submit pending reports" on public.correction_
     and reviewer_id is null
   );
 
-commit;
