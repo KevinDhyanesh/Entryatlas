@@ -20,6 +20,7 @@ import { supabase, supabaseConfigured } from './lib/supabaseClient'
 import { summarizeNeedEvidence } from './lib/needEvidence'
 import {
   IconChevronRight,
+  IconDoor,
   IconBallBasketball,
   IconBed,
   IconBook,
@@ -203,7 +204,8 @@ function ReviewReportItem({
       <div className="review-report-head">
         <div>
           <h2 className="review-report-title">{report.featureLabel}</h2>
-          <p className="review-report-place">{buildingName} · {entranceName} · submitted {submittedDate}</p>
+          <p className="review-report-place">{buildingName}, {entranceName}</p>
+          <p className="review-report-date">Submitted {submittedDate}</p>
         </div>
         <span className={`review-status review-status--${report.reviewStatus}`}>{reviewStatusLabels[report.reviewStatus]}</span>
       </div>
@@ -798,13 +800,13 @@ function App() {
         <section className="profile-pane" aria-labelledby="profile-title">
           {selectedBuilding ? (
             <>
-              <div className="profile-heading">
+              <div className="profile-heading profile-reveal" key={`heading-${selectedBuilding.id}`}>
                 <p className="eyebrow"><IconMapPin aria-hidden="true" size={16} stroke={1.75} />{selectedBuilding.area}</p>
                 <h2 id="profile-title" ref={profileTitleRef} tabIndex={-1}>{selectedBuilding.name}</h2>
                 <p className="profile-area">{selectedBuilding.description}</p>
               </div>
               <figure className="profile-image-figure">
-                <img key={selectedBuilding.id} className="profile-image" src={buildingImages[selectedBuilding.id]} alt={`Illustration of ${selectedBuilding.name} exterior`} />
+                <img key={selectedBuilding.id} className="profile-image profile-reveal" src={buildingImages[selectedBuilding.id]} alt={`Illustration of ${selectedBuilding.name} exterior`} />
               </figure>
 
               {selectedBuilding.entrances.length === 0 ? (
@@ -816,8 +818,11 @@ function App() {
                 selectedBuilding.entrances.map((entrance) => (
                   <article className="entrance-section" key={entrance.id} aria-labelledby={`entrance-${entrance.id}`}>
                     <div className="entrance-heading">
-                      <h3 id={`entrance-${entrance.id}`}>{entrance.label}</h3>
-                      <p className="entrance-location">{entrance.locationDescription}</p>
+                      <span className="entrance-glyph" aria-hidden="true"><IconDoor size={24} stroke={1.75} /></span>
+                      <div>
+                        <h3 id={`entrance-${entrance.id}`}>{entrance.label}</h3>
+                        <p className="entrance-location">{entrance.locationDescription}</p>
+                      </div>
                     </div>
 
                     <div className="features-heading">
@@ -857,18 +862,20 @@ function App() {
                               <span className="visually-hidden">Status: </span>
                               <EvidenceMark status={displayedFeature.status} />
                             </span>
-                            <span className="feature-observation">
-                              <strong>{accessValueLabel}</strong>
-                              {displayedFeature.observation && ` · ${displayedFeature.observation}`}
-                              {displayedFeature.sourceDescription && ` · Source: ${displayedFeature.sourceDescription}`}
-                              {displayedFeature.sourceUrl && <> · <a href={displayedFeature.sourceUrl} target="_blank" rel="noreferrer">Source link</a></>}
-                              {displayedFeature.status === 'verified' && displayedFeature.verificationNote && ` · Reviewer's check: ${displayedFeature.verificationNote}`}
-                              {displayedFeature.status === 'verified' && displayedFeature.verificationUrl && <> · <a href={displayedFeature.verificationUrl} target="_blank" rel="noreferrer">Check link</a></>}
-                              {checkedDate
-                                ? ` · Checked ${checkedDate}`
-                                : reportedDate
-                                  ? ` · Reported ${reportedDate}${reviewedDate ? ` · Reviewed ${reviewedDate}` : ''}; not independently checked`
-                                  : ' · No check date'}
+                            <span className={`feature-value feature-value--${displayedFeature.value ?? 'unknown'}`}>{accessValueLabel}</span>
+                            {displayedFeature.observation && <span className="feature-observation">{displayedFeature.observation}</span>}
+                            <span className="feature-meta">
+                              {displayedFeature.sourceDescription && <span>Source: {displayedFeature.sourceDescription}</span>}
+                              {displayedFeature.sourceUrl && <span><a href={displayedFeature.sourceUrl} target="_blank" rel="noreferrer">Source link</a></span>}
+                              {displayedFeature.status === 'verified' && displayedFeature.verificationNote && <span>Reviewer's check: {displayedFeature.verificationNote}</span>}
+                              {displayedFeature.status === 'verified' && displayedFeature.verificationUrl && <span><a href={displayedFeature.verificationUrl} target="_blank" rel="noreferrer">Check link</a></span>}
+                              <span>
+                                {checkedDate
+                                  ? `Checked ${checkedDate}`
+                                  : reportedDate
+                                    ? `Reported ${reportedDate}${reviewedDate ? `, reviewed ${reviewedDate}` : ''}; not independently checked`
+                                    : 'No check date'}
+                              </span>
                             </span>
                           </li>
                         )
