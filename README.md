@@ -192,19 +192,37 @@ The current goal is to demonstrate how visitors might find entrance information 
 ```text
 .env.example                Supabase browser configuration template
 src/
-  App.tsx                    Public directory, account routing, demo mode, and reviewer workflow
+  App.tsx                    Picks the page for the current route and wires the hooks to it
+  hooks/
+    useAuth.ts               Sign-in, sign-up, sign-out and the reviewer role check
+    useDirectory.ts          Loading the shared directory, search and building selection
+    useDisplayPreferences.ts Theme and text size, saved in the browser
+    useReviewInbox.ts        Submitting reports, the reviewer inbox and review actions
+    useRoute.ts              Hash routes (#/directory, #/login, #/signup, #/reviewer)
+  pages/
+    DirectoryPage.tsx        Public campus directory
+    ReviewerPage.tsx         Reviewer inbox
   components/
     AppearanceControls.tsx   Theme and text size controls
     AuthPage.tsx             Sign-in and sign-up screens
     BuildingIcon.tsx         Picture for each icon name stored in buildings.icon
+    BuildingList.tsx         Building list with the selected needs under each building
+    BuildingProfile.tsx      Selected building, its entrances and their features
+    EntranceSection.tsx      One entrance, its features and the correction form
     EvidenceMark.tsx         Evidence status marker (Reported, Verified, Unknown)
     FeatureReportForm.tsx    Visitor correction form
+    FeatureRow.tsx           One feature with its answer, evidence and dates
     NeedsSelector.tsx        Access-need controls
+    ReviewReportItem.tsx     One report in the reviewer inbox, with the review buttons
+    SiteHeader.tsx           Header with navigation and display settings
+    SiteFooter.tsx           Footer
   data/
     buildings.ts             Demo-mode campus records and the allowed building icon names
     features.ts              The one list of entrance features, keyed by feature_key, and the access needs that read them
   lib/
     database.types.ts        Types generated from the Supabase schema
+    demoReports.ts           Demo-mode reports and reviews kept in the browser
+    labels.ts                Wording for answers and review states, and date format
     entryAtlasData.ts        Shared directory, reports, reviewer login, and review actions
     needEvidence.ts          Summarizes what is recorded for each selected access need
     *.test.ts                Vitest unit tests
