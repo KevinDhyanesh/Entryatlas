@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           area: string
           description: string
+          icon: string
           id: string
           image_path: string
           name: string
@@ -25,6 +26,7 @@ export type Database = {
         Insert: {
           area?: string
           description?: string
+          icon?: string
           id: string
           image_path?: string
           name: string
@@ -32,6 +34,7 @@ export type Database = {
         Update: {
           area?: string
           description?: string
+          icon?: string
           id?: string
           image_path?: string
           name?: string
