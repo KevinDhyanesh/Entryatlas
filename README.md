@@ -132,7 +132,9 @@ supabase db push
 
 Without the CLI, run each file in `supabase/migrations/` in the Supabase SQL Editor in filename order, then `supabase/seed.sql`.
 
-To change the schema, add a new migration (`supabase migration new <name>`) and never edit one that has already been applied.
+To change the schema, add a new migration (`supabase migration new <name>`) and never edit one that has already been applied. Then regenerate `src/lib/database.types.ts` (`supabase gen types typescript --linked > src/lib/database.types.ts`); the data layer uses those types directly, so a column that no longer matches shows up as a type error.
+
+Each building's illustration (`image_path`) and icon (`icon`, one of the names in `src/data/buildings.ts`) come from the `buildings` table, so a new building needs no code change. Entrance features are matched by `feature_key` everywhere; to add one, add it to `src/data/features.ts` and `supabase/seed.sql` together (a unit test checks they agree).
 
 **Existing project set up before migrations.** If your database was built by hand from the old `supabase/setup.sql` and the three `supabase/updates/` files, it already matches the migrations. Record them as applied instead of running them again:
 
@@ -194,11 +196,13 @@ src/
   components/
     AppearanceControls.tsx   Theme and text size controls
     AuthPage.tsx             Sign-in and sign-up screens
+    BuildingIcon.tsx         Picture for each icon name stored in buildings.icon
     EvidenceMark.tsx         Evidence status marker (Reported, Verified, Unknown)
     FeatureReportForm.tsx    Visitor correction form
     NeedsSelector.tsx        Access-need controls
   data/
-    buildings.ts             Fictional campus and building records
+    buildings.ts             Demo-mode campus records and the allowed building icon names
+    features.ts              The one list of entrance features, keyed by feature_key, and the access needs that read them
   lib/
     database.types.ts        Types generated from the Supabase schema
     entryAtlasData.ts        Shared directory, reports, reviewer login, and review actions

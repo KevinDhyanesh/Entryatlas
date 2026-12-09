@@ -39,8 +39,8 @@ describe('loadSharedDirectory', () => {
   it('nests entrances and features under their building and maps the columns', async () => {
     fake.tables.buildings = {
       data: [
-        { id: 'arts-hall', name: 'Arts Hall', description: 'Studios', area: 'Garden Walk' },
-        { id: 'north-library', name: 'North Library', description: 'Books', area: 'North Quad' },
+        { id: 'arts-hall', name: 'Arts Hall', description: 'Studios', area: 'Garden Walk', image_path: '', icon: 'not-an-icon' },
+        { id: 'north-library', name: 'North Library', description: 'Books', area: 'North Quad', image_path: '/images/north-library.jpg', icon: 'library' },
       ],
       error: null,
     }
@@ -77,6 +77,9 @@ describe('loadSharedDirectory', () => {
 
     expect(buildings.map((building) => building.id)).toEqual(['arts-hall', 'north-library'])
     expect(buildings[0].entrances).toEqual([])
+    // Image and icon come from the database; an unknown icon name falls back.
+    expect(buildings[0]).toMatchObject({ imagePath: '', icon: 'building' })
+    expect(buildings[1]).toMatchObject({ imagePath: '/images/north-library.jpg', icon: 'library' })
     expect(buildings[1].entrances).toEqual([
       {
         id: 'north-library-main',

@@ -9,19 +9,24 @@ import {
   IconVolume,
   IconWheelchair,
 } from '@tabler/icons-react'
+import { accessNeeds, type AccessNeed } from '../data/features'
 
-export const needOptions = [
-  { id: 'stepFree', label: 'Step-free access', icon: IconWheelchair },
-  { id: 'automaticDoor', label: 'Automatic door', icon: IconDoor },
-  { id: 'steps', label: 'Stairs', icon: IconStairs },
-  { id: 'ramp', label: 'Ramps', icon: IconArrowRampRight },
-  { id: 'handrail', label: 'Handrails', icon: IconHandStop },
-  { id: 'lift', label: 'Lift access', icon: IconElevator },
-  { id: 'tactileWayfinding', label: 'Tactile wayfinding', icon: IconBraille },
-  { id: 'audioInformation', label: 'Audio information', icon: IconVolume },
-] as const
+export type { AccessNeed }
 
-export type AccessNeed = (typeof needOptions)[number]['id']
+// Only the icons live here; the needs and the feature each one reads are in
+// src/data/features.ts.
+const needIcons: Record<AccessNeed, typeof IconDoor> = {
+  stepFree: IconWheelchair,
+  automaticDoor: IconDoor,
+  steps: IconStairs,
+  ramp: IconArrowRampRight,
+  handrail: IconHandStop,
+  lift: IconElevator,
+  tactileWayfinding: IconBraille,
+  audioInformation: IconVolume,
+}
+
+export const needOptions = accessNeeds.map((need) => ({ ...need, icon: needIcons[need.id] }))
 
 type NeedsSelectorProps = {
   selectedNeeds: AccessNeed[]

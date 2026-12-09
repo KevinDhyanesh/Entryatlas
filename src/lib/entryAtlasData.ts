@@ -1,56 +1,30 @@
 import type { User } from '@supabase/supabase-js'
-import type { AccessValue, DemoBuilding, DemoFeature, EvidenceState } from '../data/buildings'
+import { buildingIconNames, type BuildingIconName, type DemoBuilding, type DemoFeature } from '../data/buildings'
+import type { Tables } from './database.types'
 import type { FeatureReport } from '../components/FeatureReportForm'
 import { supabase } from './supabaseClient'
 
-type BuildingRow = {
-  id: string
-  name: string
-  description: string
-  area: string
-}
+// Row types come from the generated src/lib/database.types.ts, so a schema
+// change shows up as a type error here instead of hiding behind a cast.
+type BuildingRow = Pick<Tables<'buildings'>, 'id' | 'name' | 'description' | 'area' | 'image_path' | 'icon'>
+type EntranceRow = Pick<Tables<'entrances'>, 'id' | 'building_id' | 'label' | 'location_description'>
+type EntranceFeatureRow = Pick<
+  Tables<'entrance_features'>,
+  | 'id' | 'entrance_id' | 'feature_key' | 'feature_label' | 'display_order' | 'access_value'
+  | 'evidence_status' | 'observation' | 'source_description' | 'source_url' | 'verification_note'
+  | 'verification_url' | 'checked_at' | 'reported_at' | 'last_reviewed_at'
+>
+type CorrectionReportRow = Pick<
+  Tables<'correction_reports'>,
+  | 'id' | 'building_id' | 'entrance_id' | 'feature_key' | 'feature_label' | 'suggested_value'
+  | 'message' | 'source_description' | 'source_url' | 'status' | 'submitted_at' | 'reviewed_at'
+  | 'verification_note' | 'verification_url' | 'superseded_by'
+>
 
-type EntranceRow = {
-  id: string
-  building_id: string
-  label: string
-  location_description: string
-}
-
-type EntranceFeatureRow = {
-  id: string
-  entrance_id: string
-  feature_key: string
-  feature_label: string
-  display_order: number
-  access_value: AccessValue
-  evidence_status: EvidenceState
-  observation: string | null
-  source_description: string | null
-  source_url: string | null
-  verification_note: string | null
-  verification_url: string | null
-  checked_at: string | null
-  reported_at: string | null
-  last_reviewed_at: string | null
-}
-
-type CorrectionReportRow = {
-  id: string
-  building_id: string
-  entrance_id: string
-  feature_key: string
-  feature_label: string
-  suggested_value: AccessValue
-  message: string
-  source_description: string | null
-  source_url: string | null
-  status: FeatureReport['reviewStatus']
-  submitted_at: string
-  reviewed_at: string | null
-  verification_note: string | null
-  verification_url: string | null
-  superseded_by: string | null
+// The database limits `buildings.icon` to the same names; anything else falls
+// back to the plain building icon.
+export function toBuildingIconName(value: string): BuildingIconName {
+  return (buildingIconNames as readonly string[]).includes(value) ? value as BuildingIconName : 'building'
 }
 
 function requireSupabase() {
@@ -78,7 +52,7 @@ function toFeature(row: EntranceFeatureRow): DemoFeature {
 export async function loadSharedDirectory(): Promise<DemoBuilding[]> {
   const client = requireSupabase()
   const [buildingResult, entranceResult, featureResult] = await Promise.all([
-    client.from('buildings').select('id,name,description,area').order('name'),
+    client.from('buildings').select('id,name,description,area,image_path,icon').order('name'),
     client.from('entrances').select('id,building_id,label,location_description'),
     client
       .from('entrance_features')
@@ -90,12 +64,17 @@ export async function loadSharedDirectory(): Promise<DemoBuilding[]> {
   if (entranceResult.error) throw entranceResult.error
   if (featureResult.error) throw featureResult.error
 
-  const buildings = (buildingResult.data ?? []) as BuildingRow[]
-  const entrances = (entranceResult.data ?? []) as EntranceRow[]
-  const features = (featureResult.data ?? []) as EntranceFeatureRow[]
+  const buildings: BuildingRow[] = buildingResult.data ?? []
+  const entrances: EntranceRow[] = entranceResult.data ?? []
+  const features: EntranceFeatureRow[] = featureResult.data ?? []
 
   return buildings.map((building) => ({
-    ...building,
+    id: building.id,
+    name: building.name,
+    description: building.description,
+    area: building.area,
+    imagePath: building.image_path,
+    icon: toBuildingIconName(building.icon),
     entrances: entrances
       .filter((entrance) => entrance.building_id === building.id)
       .map((entrance) => ({
@@ -151,7 +130,8 @@ export async function loadReviewerReports(): Promise<FeatureReport[]> {
     .select('id,building_id,entrance_id,feature_key,feature_label,suggested_value,message,source_description,source_url,status,submitted_at,reviewed_at,verification_note,verification_url,superseded_by')
     .order('submitted_at', { ascending: false })
   if (error) throw error
-  return ((data ?? []) as CorrectionReportRow[]).map(toReport)
+  const rows: CorrectionReportRow[] = data ?? []
+  return rows.map(toReport)
 }
 
 export async function checkReviewerAccess(user: Pick<User, 'id'>): Promise<boolean> {
