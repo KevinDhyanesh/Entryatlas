@@ -3,6 +3,7 @@ import type { DemoFeature } from '../data/buildings'
 import { summarizeNeedEvidence } from './needEvidence'
 
 const feature = (status: DemoFeature['status'], value?: DemoFeature['value']): DemoFeature => ({
+  key: 'ramp',
   label: 'Ramp',
   status,
   value,
