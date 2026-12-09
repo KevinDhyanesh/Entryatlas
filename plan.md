@@ -39,7 +39,7 @@ We will not add automatic route-finding, real campus measurements, public accoun
 
 ## Page and component shape
 
-- `src/App.tsx` — chooses which screen to show.
+- `src/App.tsx` — chooses which screen to show; the hooks in `src/hooks/` hold its state and the pages in `src/pages/` draw it.
 - `src/data/campus.json` — fictional campus, buildings, entrances, and sample observations.
 - `src/types.ts` — describes the shape of the data in TypeScript.
 - `src/pages/DirectoryPage.tsx` — building list and search.

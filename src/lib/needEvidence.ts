@@ -1,4 +1,5 @@
-import type { AccessValue, DemoFeature } from '../data/buildings'
+import type { AccessValue, DemoBuilding, DemoFeature } from '../data/buildings'
+import { needFeatureKey, type AccessNeed } from '../data/features'
 
 type AnsweredValue = Exclude<AccessValue, 'unknown'>
 
@@ -42,4 +43,19 @@ export function summarizeNeedEvidence(records: DemoFeature[]): string {
       : 'partly verified'
 
   return `${answerWording[answer]} — ${evidence}${otherEntrancesNote}`
+}
+
+/** Summary for one access need across all of a building's entrances. */
+export function buildingNeedEvidence(
+  building: DemoBuilding,
+  need: AccessNeed,
+  displayFeature: (entranceId: string, feature: DemoFeature) => DemoFeature,
+): string {
+  const featureKey = needFeatureKey(need)
+  const records = building.entrances.flatMap((entrance) =>
+    entrance.features
+      .filter((feature) => feature.key === featureKey)
+      .map((feature) => displayFeature(entrance.id, feature)),
+  )
+  return summarizeNeedEvidence(records)
 }
