@@ -49,7 +49,7 @@ export function AuthPage({ mode, busy, configured, message, onModeChange, onSubm
       <div className="auth-card">
         <div className="auth-card-heading">
           <h2 id="auth-title">Your EntryAtlas account</h2>
-          <p>Sign in or create an account to open the campus directory.</p>
+          <p>Sign in or create an account to suggest a correction or review reports. You can <a href="#/directory">read the campus directory</a> without one.</p>
         </div>
 
         {/* Two plain links, one per page. Tabs would need a tab panel and arrow-key handling. */}
@@ -106,7 +106,7 @@ export function AuthPage({ mode, busy, configured, message, onModeChange, onSubm
           </div>
 
           {isSignup && <p className="auth-hint" id="password-hint">At least 8 characters</p>}
-          {!configured && <p className="notice notice--error" role="alert">Sign-in is off. Add the Supabase settings to the local environment to turn it on.</p>}
+          {!configured && <p className="notice notice--error" role="alert">Sign-in is off because this copy runs in demo mode. Add the Supabase settings to the local environment to turn it on, or go back to the directory to try the demo.</p>}
           {message && (
             <p className={`notice notice--${message.tone}`} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</p>
           )}
