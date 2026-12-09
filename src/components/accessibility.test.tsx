@@ -26,6 +26,10 @@ describe('AuthPage', () => {
     expect(html).toContain('<a href="#/signup" aria-current="page">Create account</a>')
     expect(html).toContain('aria-label="Create account"')
   })
+
+  it('links back to the public directory, since reading needs no account', () => {
+    expect(renderAuth('login')).toContain('<a href="#/directory">read the campus directory</a>')
+  })
 })
 
 describe('NeedsSelector', () => {
