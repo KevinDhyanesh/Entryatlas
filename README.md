@@ -49,9 +49,9 @@ Every detail carries an evidence badge with its own shape as well as its own col
 
 ## Visitor workflow
 
-1. **Create an account or sign in** with Supabase Auth.
-2. **Find a building** by searching the directory.
-3. **Review entrance details** and the evidence status for each access feature.
+1. **Find a building** by searching the directory. No account is needed to read it.
+2. **Review entrance details** and the evidence status for each access feature.
+3. **Sign in or create an account** with Supabase Auth when you want to suggest a correction.
 4. **Suggest a correction** for a particular entrance and feature. It stays pending and does not change the displayed status yet.
 5. **Review the report.** An assigned reviewer can publish it as **Reported**, independently mark it **Verified**, or reject it from the separate reviewer inbox.
 
@@ -59,8 +59,8 @@ Every detail carries an evidence badge with its own shape as well as its own col
 
 | Area | What the prototype does |
 |---|---|
-| **Accounts** | Sign up and sign in using Supabase Auth. Email confirmation follows the Supabase project setting. |
-| **Building directory** | Search 10 fictional campus buildings and open a building profile after signing in. |
+| **Accounts** | Sign up and sign in using Supabase Auth, needed only to suggest a correction or review reports. Email confirmation follows the Supabase project setting. |
+| **Building directory** | Search 10 fictional campus buildings and open a building profile. Anyone can read it without an account. |
 | **Access information** | Review each entrance feature's value (**Available**, **Not available**, **Limited or conditional**, or **Not recorded**) separately from its evidence status (**Verified**, **Reported**, or **Unknown**). |
 | **Access needs** | Select common needs such as step-free access, automatic doors, stairs, ramps, handrails, lift access, tactile wayfinding, and audio information to see what is recorded for each one under every building in the list. |
 | **Corrections** | Submit an entrance-specific observation with a suggested value, details, source description, and optional source link. |
@@ -72,7 +72,7 @@ Every detail carries an evidence badge with its own shape as well as its own col
 
 ## Architecture
 
-EntryAtlas uses **Supabase Auth** for visitor accounts and a **Supabase Postgres database** for buildings, entrances, access observations, correction reports, and reviewer decisions. Signed-in users can browse the directory and submit pending reports. Reviewers can open the inbox only when their account has been assigned a reviewer role. The app requires Supabase configuration for account access and shared directory features.
+EntryAtlas uses **Supabase Auth** for visitor accounts and a **Supabase Postgres database** for buildings, entrances, access observations, correction reports, and reviewer decisions. Anyone can read the directory. Signed-in users can submit pending reports, and reviewers can open the inbox only when their account has been assigned a reviewer role. Without Supabase settings the app runs in demo mode (see below).
 
 ```mermaid
 flowchart LR
@@ -109,6 +109,8 @@ Copy `.env.example` to `.env.local` and add the Supabase project URL and publish
 pnpm install
 pnpm dev
 ```
+
+**Demo mode.** If `.env.local` has no Supabase settings, the app still runs, using the fictional buildings in `src/data/buildings.ts`. There are no accounts in demo mode: anyone can suggest a correction and open the reviewer inbox from the header, and reports and review decisions are saved only in that browser's local storage. A banner on the directory says when demo mode is on. Use it to try the app or to work on the interface without a Supabase project; it is not secure and nothing is shared.
 
 Vite prints the local development URL in the terminal. To create and preview a production build:
 
@@ -159,8 +161,8 @@ The seed file contains fictional content only. It does not contain surveyed camp
 ## Data, privacy, and limitations
 
 - The campus and its building records are fictional demonstration data.
-- Visitor accounts are managed by Supabase Auth. The browser app does not save passwords as readable text.
-- Reports and review decisions are stored in the shared Supabase database.
+- Reading the directory needs no account. Accounts, managed by Supabase Auth, are needed only to suggest a correction or review reports. The browser app does not save passwords as readable text.
+- Reports and review decisions are stored in the shared Supabase database. In demo mode they stay in the browser's local storage instead.
 - Public submissions are pending until a reviewer acts. Accepting a report labels a detail **Reported**; it does not independently confirm the observation.
 - Only signed-in reviewers assigned in the database can view or change the shared report queue. Reviewer tools are on a separate page.
 - The prototype does not include campus data collection, anti-spam controls, accessible-route planning, or live lift and entrance outage data.
@@ -174,7 +176,8 @@ The current goal is to demonstrate how visitors might find entrance information 
 | Stage | Status |
 |---|---|
 | Email sign-up and sign-in | Implemented with Supabase Auth |
-| Search and browse fictional building profiles | Implemented |
+| Search and browse fictional building profiles | Implemented; public, no account needed |
+| Demo mode without Supabase | Implemented; reports and reviews stay in the browser |
 | Display entrance feature evidence labels | Implemented as demonstration content |
 | Submit and review shared corrections | Implemented with Supabase |
 | Reviewer authentication and role checks | Implemented; reviewer accounts must be assigned in Supabase |
@@ -187,7 +190,7 @@ The current goal is to demonstrate how visitors might find entrance information 
 ```text
 .env.example                Supabase browser configuration template
 src/
-  App.tsx                    Directory, account routing, and reviewer workflow
+  App.tsx                    Public directory, account routing, demo mode, and reviewer workflow
   components/
     AppearanceControls.tsx   Theme and text size controls
     AuthPage.tsx             Sign-in and sign-up screens

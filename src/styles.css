@@ -784,6 +784,7 @@ h1, h2, h3, h4, p { margin: 0; }
 .correction-disclosure > summary:focus-visible { outline-offset: -3px; }
 
 .feature-report-form { display: grid; max-width: 600px; gap: 8px; padding: 4px 24px 28px; }
+.correction-signin { max-width: 600px; padding: 4px 24px 28px; color: var(--ink-2); font-size: 1rem; }
 .form-intro { margin-bottom: 8px; color: var(--ink-2); font-size: 1rem; }
 .feature-report-form label, .review-check label { margin-top: 10px; color: var(--ink); font-size: 1rem; font-weight: 700; }
 .feature-report-form label span, .review-check label span { margin-left: 6px; color: var(--ink-2); font-weight: 400; }
@@ -1098,7 +1099,7 @@ h1, h2, h3, h4, p { margin: 0; }
   .entrance-glyph { width: 44px; height: 44px; }
   .features-heading { padding: 8px 4px 0 16px; }
   .feature-list { grid-template-columns: 1fr; padding: 8px 12px 16px; gap: 8px; }
-  .correction-disclosure > summary, .feature-report-form { padding-left: 16px; padding-right: 16px; }
+  .correction-disclosure > summary, .feature-report-form, .correction-signin { padding-left: 16px; padding-right: 16px; }
   .auth-card { padding: 24px; box-shadow: 5px 5px 0 var(--signal); }
   .auth-copy h1 { font-size: 3.5rem; }
   .auth-copy > p:not(.eyebrow) { font-size: 1.0625rem; }

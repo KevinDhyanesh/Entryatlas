@@ -293,7 +293,9 @@ function renderReports(
 function App() {
   const initialRoute = window.location.hash.replace(/^#\/?/, '')
   const displayPreferences = loadDisplayPreferences()
-  const [route, setRoute] = useState(initialRoute || 'login')
+  // The directory is public, so it is the default page. Sign-in is only needed
+  // to suggest a correction or to review reports.
+  const [route, setRoute] = useState(initialRoute || 'directory')
   const [authReady, setAuthReady] = useState(!supabaseConfigured)
   const [authBusy, setAuthBusy] = useState(false)
   const [authMessage, setAuthMessage] = useState<FormNotice | null>(null)
@@ -366,7 +368,7 @@ function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      const nextRoute = window.location.hash.replace(/^#\/?/, '') || 'login'
+      const nextRoute = window.location.hash.replace(/^#\/?/, '') || 'directory'
       setRoute(nextRoute)
     }
     window.addEventListener('hashchange', onHashChange)
@@ -406,18 +408,18 @@ function App() {
     saveDisplayPreferences(themeChoice, textScale)
   }, [themeChoice, textScale])
 
+  // Anyone can read the directory, signed in or not.
   useEffect(() => {
-    if (!supabaseConfigured || !reviewerUser) return
-    setRemoteLoading(true)
+    if (!supabaseConfigured) return
     void refreshSharedData()
     return subscribeToSharedFeatureChanges(() => { void refreshSharedData() })
-  }, [reviewerUser?.id])
+  }, [])
 
   useEffect(() => {
     if (!authReady) return
-    if (reviewerUser && (route === 'login' || route === 'signup' || route === '')) {
+    if (reviewerUser && (route === 'login' || route === 'signup')) {
       navigate('directory')
-    } else if (!reviewerUser && (route === 'directory' || route === 'reviewer')) {
+    } else if (!reviewerUser && supabaseConfigured && route === 'reviewer') {
       navigate('login')
     }
   }, [authReady, reviewerUser?.id, route])
@@ -606,8 +608,13 @@ function App() {
     setReviewerUser(null)
     setReviewerAccess(false)
     setFeatureReports([])
-    navigate('login')
+    navigate('directory')
   }
+
+  // Demo mode (no Supabase settings) has no accounts: reports and reviews stay
+  // in this browser, so the demo reviewer inbox is open to whoever runs it.
+  const demoMode = !supabaseConfigured
+  const canReview = demoMode || (reviewerUser !== null && reviewerAccess)
 
   const shell = (content: ReactNode, footer = true) => (
     <div className="app-shell">
@@ -621,19 +628,23 @@ function App() {
   const header = (
     <header className="site-header">
       <div className="header-inner">
-        <a className="brand-lockup" href="#/directory" aria-label="EntryAtlas home" onClick={() => reviewerUser && navigate('directory')}>
+        <a className="brand-lockup" href="#/directory" aria-label="EntryAtlas home" onClick={() => navigate('directory')}>
           <img className="brand-logo" src="/entryatlas-logo.jpeg" alt="" />
           <span className="brand-name">EntryAtlas</span>
         </a>
         <div className="header-actions">
-          {reviewerUser && reviewerAccess && (
+          {canReview && (
             <button className="header-link" type="button" onClick={() => navigate(route === 'reviewer' ? 'directory' : 'reviewer')}>
               {route === 'reviewer' ? 'Campus directory' : 'Reviewer inbox'}
             </button>
           )}
-          {reviewerUser && (
+          {reviewerUser ? (
             <button className="header-link" type="button" onClick={() => void handleSignOut()}>
               Sign out
+            </button>
+          ) : supabaseConfigured && route !== 'login' && route !== 'signup' && (
+            <button className="header-link" type="button" onClick={() => navigate('login')}>
+              Sign in
             </button>
           )}
           <AppearanceControls
@@ -648,7 +659,8 @@ function App() {
     </header>
   )
 
-  if (!authReady) {
+  const needsAuthCheck = route === 'login' || route === 'signup' || route === 'reviewer'
+  if (!authReady && needsAuthCheck) {
     return shell(
       <div className="app-loading" role="status">
         <span className="spinner" aria-hidden="true" />
@@ -658,7 +670,7 @@ function App() {
     )
   }
 
-  if (!reviewerUser || route === 'login' || route === 'signup') {
+  if (route === 'login' || route === 'signup' || (route === 'reviewer' && !demoMode && !reviewerUser)) {
     const mode: AuthMode = route === 'signup' ? 'signup' : 'login'
     return shell(
         <AuthPage
@@ -677,7 +689,7 @@ function App() {
     const pendingCount = featureReports.filter((report) => report.reviewStatus === 'pending').length
     return shell(
         <section className="reviewer-page" aria-labelledby="reviewer-title">
-          {!reviewerAccess ? (
+          {!canReview ? (
             <div className="reviewer-denied" role="status">
               <h1 id="reviewer-title">This account is not a reviewer</h1>
               <p>You are signed in, but this account has not been given the reviewer role. Ask an EntryAtlas admin to add it.</p>
@@ -686,7 +698,7 @@ function App() {
           ) : <>
           <div className="reviewer-page-heading">
             <div>
-              <p className="eyebrow">Signed in as {reviewerUser.email}</p>
+              <p className="eyebrow">{demoMode ? 'Demo reviewer, saved only in this browser' : `Signed in as ${reviewerUser?.email ?? ''}`}</p>
               <h1 id="reviewer-title">Reviewer inbox</h1>
               <p className="reviewer-note">
                 {pendingCount === 1 ? '1 report is' : `${pendingCount} reports are`} waiting for review. Accept a report to publish it as <strong>Reported</strong>. Mark it <strong>Verified</strong> only after you have checked it yourself, and say how in your note.
@@ -738,7 +750,7 @@ function App() {
       )}
       {!supabaseConfigured && (
         <div className="connection-note" role="status">
-          Demo mode. Reports and reviewer decisions are saved only in this browser.
+          Demo mode. Reports and reviewer decisions are saved only in this browser. Open the reviewer inbox from the header to try a review.
         </div>
       )}
 
@@ -889,6 +901,13 @@ function App() {
 
                     <details className="correction-disclosure">
                       <summary>Suggest a correction</summary>
+                      {!demoMode && !reviewerUser ? (
+                        <p className="correction-signin">
+                          {authReady
+                            ? <>You need an account to suggest a correction, so reviewers can follow up. <a href="#/login" onClick={(event) => { event.preventDefault(); navigate('login') }}>Sign in</a> or <a href="#/signup" onClick={(event) => { event.preventDefault(); navigate('signup') }}>create an account</a>.</>
+                            : 'Checking your sign-in…'}
+                        </p>
+                      ) : (
                       <FeatureReportForm
                         entranceId={entrance.id}
                         features={entrance.features.map((feature) => ({
@@ -918,6 +937,7 @@ function App() {
                           ])
                         }}
                       />
+                      )}
                     </details>
                   </article>
                 ))
