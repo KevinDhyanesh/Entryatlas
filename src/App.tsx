@@ -13,6 +13,8 @@ import { EvidenceMark } from './components/EvidenceMark'
 import { StatusLegend } from './components/StatusLegend'
 import { FeatureReportForm, type FeatureReport } from './components/FeatureReportForm'
 import { NeedsSelector, type AccessNeed } from './components/NeedsSelector'
+import { BuildingIcon } from './components/BuildingIcon'
+import { featureLabel, needFeatureKey } from './data/features'
 import { demoBuildings, type DemoBuilding, type DemoFeature } from './data/buildings'
 import {
   checkReviewerAccess,
@@ -28,35 +30,8 @@ import {
 import { supabase, supabaseConfigured } from './lib/supabaseClient'
 import { summarizeNeedEvidence } from './lib/needEvidence'
 import { friendlyErrorMessage } from './lib/friendlyError'
-import {
-  IconChevronRight,
-  IconDoor,
-  IconBallBasketball,
-  IconBed,
-  IconBook,
-  IconBowlSpoon,
-  IconBuilding,
-  IconBuildingCommunity,
-  IconBuildingHospital,
-  IconMapPin,
-  IconMicroscope,
-  IconPalette,
-  IconSearch,
-  IconTheater,
-  IconUsers,
-} from '@tabler/icons-react'
+import { IconChevronRight, IconDoor, IconMapPin, IconSearch } from '@tabler/icons-react'
 import './styles.css'
-
-const needFeatureLabels: Record<AccessNeed, string> = {
-  stepFree: 'Step-free access',
-  steps: 'Steps or raised threshold',
-  ramp: 'Ramp',
-  handrail: 'Handrails',
-  lift: 'Lift access',
-  automaticDoor: 'Automatic door',
-  tactileWayfinding: 'Tactile wayfinding',
-  audioInformation: 'Audio information',
-}
 
 const accessValueLabels: Record<NonNullable<DemoFeature['value']>, string> = {
   yes: 'Available',
@@ -85,28 +60,15 @@ function SiteFooter() {
   )
 }
 
-const buildingImages: Record<string, string> = {
-  'north-library': '/images/north-library.jpg',
-  'arts-hall': '/images/arts-hall.jpg',
-  'science-annex': '/images/student-union.jpg',
-  'science-center': '/images/science-center.jpg',
-  'health-center': '/images/health-center.jpg',
-  'cedar-commons': '/images/cedar-commons.jpg',
-  'west-auditorium': '/images/west-auditorium.jpg',
-  'east-residence': '/images/east-residence.jpg',
-  'athletics-pavilion': '/images/athletics-pavilion.jpg',
-  'student-services': '/images/student-services.jpg',
-}
-
 function getNeedEvidence(
   building: DemoBuilding,
   need: AccessNeed,
   displayFeature: (entranceId: string, feature: DemoFeature) => DemoFeature,
 ) {
-  const featureLabel = needFeatureLabels[need]
+  const featureKey = needFeatureKey(need)
   const records = building.entrances.flatMap((entrance) =>
     entrance.features
-      .filter((feature) => feature.label === featureLabel)
+      .filter((feature) => feature.key === featureKey)
       .map((feature) => displayFeature(entrance.id, feature)),
   )
   return summarizeNeedEvidence(records)
@@ -523,7 +485,7 @@ function App() {
       (report) =>
         report.buildingId === buildingId &&
         report.entranceId === entranceId &&
-        report.featureKey === (originalFeature.key ?? originalFeature.label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')) &&
+        report.featureKey === originalFeature.key &&
         ['reported', 'verified'].includes(report.reviewStatus),
     )
     if (!reviewedReport) return originalFeature
@@ -588,19 +550,6 @@ function App() {
     } finally {
       setAuthBusy(false)
     }
-  }
-
-  const buildingIcons: Record<string, typeof IconBuilding> = {
-    'north-library': IconBook,
-    'arts-hall': IconPalette,
-    'science-annex': IconUsers,
-    'science-center': IconMicroscope,
-    'health-center': IconBuildingHospital,
-    'cedar-commons': IconBowlSpoon,
-    'west-auditorium': IconTheater,
-    'east-residence': IconBed,
-    'athletics-pavilion': IconBallBasketball,
-    'student-services': IconBuildingCommunity,
   }
 
   async function handleSignOut() {
@@ -774,7 +723,6 @@ function App() {
             ) : filteredBuildings.length > 0 ? (
               <ul className="building-list">
                 {filteredBuildings.map((building) => {
-                  const BuildingIcon = buildingIcons[building.id] ?? IconBuilding
                   return (
                   <li className="building-list-item" key={building.id}>
                     <button
@@ -783,7 +731,7 @@ function App() {
                       aria-pressed={selectedBuilding?.id === building.id}
                       onClick={() => selectBuilding(building.id)}
                     >
-                      <BuildingIcon className="building-symbol" aria-hidden="true" size={20} stroke={1.75} />
+                      <BuildingIcon className="building-symbol" name={building.icon} />
                       <span className="building-row-copy">
                         <span className="building-row-name">{building.name}</span>
                         <span className="building-row-area">{building.description}</span>
@@ -795,7 +743,7 @@ function App() {
                       <div className="need-evidence-list" role="group" aria-label={`Information for ${building.name}`}>
                         {selectedNeeds.map((need) => (
                           <p className="need-evidence-row" key={need}>
-                            <strong>{needFeatureLabels[need]}</strong>
+                            <strong>{featureLabel(needFeatureKey(need))}</strong>
                             <span>{getNeedEvidence(building, need, (entranceId, feature) => getDisplayedFeature(building.id, entranceId, feature))}</span>
                           </p>
                         ))}
@@ -835,9 +783,11 @@ function App() {
                 <h2 id="profile-title" ref={profileTitleRef} tabIndex={-1}>{selectedBuilding.name}</h2>
                 <p className="profile-area">{selectedBuilding.description}</p>
               </div>
-              <figure className="profile-image-figure">
-                <img key={selectedBuilding.id} className="profile-image profile-reveal" src={buildingImages[selectedBuilding.id]} alt={`Illustration of ${selectedBuilding.name} exterior`} />
-              </figure>
+              {selectedBuilding.imagePath && (
+                <figure className="profile-image-figure">
+                  <img key={selectedBuilding.id} className="profile-image profile-reveal" src={selectedBuilding.imagePath} alt={`Illustration of ${selectedBuilding.name} exterior`} />
+                </figure>
+              )}
 
               {selectedBuilding.entrances.length > 0 && <StatusLegend />}
 
@@ -873,7 +823,7 @@ function App() {
                         const reviewedDate = displayedFeature.lastReviewedAt ? formatDate(displayedFeature.lastReviewedAt) : null
 
                         return (
-                          <li className="feature-row" key={displayedFeature.key ?? feature.label}>
+                          <li className="feature-row" key={displayedFeature.key}>
                             <span className="feature-name">{displayedFeature.label}</span>
                             <span className="feature-status">
                               <span className="visually-hidden">Status: </span>
@@ -910,10 +860,7 @@ function App() {
                       ) : (
                       <FeatureReportForm
                         entranceId={entrance.id}
-                        features={entrance.features.map((feature) => ({
-                          key: feature.key ?? feature.label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
-                          label: feature.label,
-                        }))}
+                        features={entrance.features.map((feature) => ({ key: feature.key, label: feature.label }))}
                         onSubmit={async (report) => {
                           if (supabaseConfigured) {
                             await submitSharedReport({
