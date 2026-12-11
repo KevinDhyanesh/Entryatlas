@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AuthMode, FormNotice } from '../components/AuthPage'
-import type { FeatureReport } from '../components/FeatureReportForm'
-import { checkReviewerAccess, loadReviewerReports, signOutReviewer } from '../lib/entryAtlasData'
+import { checkReviewerAccess, signOutReviewer } from '../lib/entryAtlasData'
 import { friendlyErrorMessage } from '../lib/friendlyError'
 import { supabase, supabaseConfigured } from '../lib/supabaseClient'
 
@@ -10,13 +9,12 @@ export type SignedInUser = { id: string; email?: string }
 type UseAuthOptions = {
   // Route change without side effects, used after sign-in and sign-up.
   navigate: (route: string) => void
-  // The reviewer inbox this session fills and empties.
-  setFeatureReports: (reports: FeatureReport[]) => void
+  // Reviewer-check errors are shown in the reviewer inbox.
   setReviewerMessage: (message: FormNotice | null) => void
 }
 
 /** Sign-in, sign-up, sign-out, and whether the signed-in account is a reviewer. */
-export function useAuth({ navigate, setFeatureReports, setReviewerMessage }: UseAuthOptions) {
+export function useAuth({ navigate, setReviewerMessage }: UseAuthOptions) {
   const [authReady, setAuthReady] = useState(!supabaseConfigured)
   const [authBusy, setAuthBusy] = useState(false)
   const [authMessage, setAuthMessage] = useState<FormNotice | null>(null)
@@ -35,19 +33,14 @@ export function useAuth({ navigate, setFeatureReports, setReviewerMessage }: Use
     setReviewerAccess(false)
     setReviewerMessage(null)
     if (!nextUser || !supabaseConfigured) {
-      if (supabaseConfigured) setFeatureReports([])
       setAuthReady(true)
       return
     }
     try {
       const allowed = await checkReviewerAccess(nextUser)
       if (!isCurrent()) return
+      // The reviewer inbox loads its own reports once this is true.
       setReviewerAccess(allowed)
-      if (allowed) {
-        const reports = await loadReviewerReports()
-        if (!isCurrent()) return
-        setFeatureReports(reports)
-      }
     } catch (error) {
       if (!isCurrent()) return
       setReviewerMessage({ tone: 'error', text: friendlyErrorMessage(error, 'Could not check reviewer access. Reload the page to try again.') })
@@ -109,7 +102,6 @@ export function useAuth({ navigate, setFeatureReports, setReviewerMessage }: Use
     await signOutReviewer()
     setUser(null)
     setReviewerAccess(false)
-    setFeatureReports([])
   }
 
   return {
