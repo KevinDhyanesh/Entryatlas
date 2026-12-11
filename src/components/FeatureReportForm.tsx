@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { AccessValue } from '../data/buildings'
+import type { AccessValue, EvidenceState } from '../data/buildings'
 import { friendlyErrorMessage, reportLimits, validateReportDraft, type ReportField } from '../lib/friendlyError'
 
 export type FeatureReport = {
@@ -20,6 +20,11 @@ export type FeatureReport = {
   verificationUrl?: string | null
   // Set when another report on the same feature was applied first.
   supersededBy?: string | null
+  // Why a reviewer rejected it. The person who sent it sees this.
+  rejectionReason?: string | null
+  // What the directory showed just before this report was applied.
+  previousValue?: AccessValue | null
+  previousStatus?: EvidenceState | null
 }
 
 type FeatureReportFormProps = {

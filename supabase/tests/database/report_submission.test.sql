@@ -1,7 +1,7 @@
 -- Who can read what, and the rules for submitting correction reports.
 -- Runs inside a transaction that is rolled back, so it leaves no data behind.
 begin;
-select plan(19);
+select plan(21);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-0000000000a1', 'reviewer@example.test'),
@@ -57,7 +57,13 @@ select throws_ok(
 select throws_ok(
   $$update public.entrance_features set access_value = 'yes' where entrance_id = 'north-library-main'$$,
   '42501', null, 'a visitor cannot edit entrance features directly');
-select is((select count(*)::int from public.correction_reports), 0, 'a visitor cannot read reports, even their own');
+select results_eq(
+  $$select message from public.correction_reports$$,
+  $$values ('There is a ramp by the door'::text)$$,
+  'a visitor can read their own reports and nobody else''s');
+select throws_ok(
+  $$select reviewer_id from public.correction_reports$$,
+  '42501', null, 'a visitor cannot see who reviewed a report');
 
 -- Rate limit: ten reports per rolling hour per user.
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000b2","role":"authenticated"}';
@@ -69,6 +75,8 @@ select throws_ok(
   $$insert into public.correction_reports (building_id, entrance_id, feature_key, feature_label, suggested_value, message)
     values ('arts-hall', 'arts-hall-main', 'ramp', 'Ramp', 'yes', 'Report number 11')$$,
   '54000', null, 'the eleventh report in an hour is refused');
+
+select is((select count(*)::int from public.correction_reports), 10, 'the second visitor sees only their own ten reports');
 
 -- What the database recorded ------------------------------------------------
 reset role;

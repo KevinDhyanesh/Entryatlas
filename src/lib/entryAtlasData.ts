@@ -2,6 +2,7 @@ import type { User } from '@supabase/supabase-js'
 import { buildingIconNames, type BuildingIconName, type DemoBuilding, type DemoFeature } from '../data/buildings'
 import type { Tables } from './database.types'
 import type { FeatureReport } from '../components/FeatureReportForm'
+import { pageRange, type InboxPage, type InboxTab, type ReportPage } from './reportPages'
 import { supabase } from './supabaseClient'
 
 // Row types come from the generated src/lib/database.types.ts, so a schema
@@ -18,8 +19,11 @@ type CorrectionReportRow = Pick<
   Tables<'correction_reports'>,
   | 'id' | 'building_id' | 'entrance_id' | 'feature_key' | 'feature_label' | 'suggested_value'
   | 'message' | 'source_description' | 'source_url' | 'status' | 'submitted_at' | 'reviewed_at'
-  | 'verification_note' | 'verification_url' | 'superseded_by'
->
+  | 'verification_note' | 'verification_url' | 'superseded_by' | 'rejection_reason'
+> & {
+  // The feature as it was just before this report was applied (reviewers only).
+  entrance_feature_history?: Array<Pick<Tables<'entrance_feature_history'>, 'access_value' | 'evidence_status'>>
+}
 
 // The database limits `buildings.icon` to the same names; anything else falls
 // back to the plain building icon.
@@ -89,6 +93,7 @@ export async function loadSharedDirectory(): Promise<DemoBuilding[]> {
 }
 
 function toReport(row: CorrectionReportRow): FeatureReport {
+  const before = row.entrance_feature_history?.[0]
   return {
     id: row.id,
     buildingId: row.building_id,
@@ -105,6 +110,9 @@ function toReport(row: CorrectionReportRow): FeatureReport {
     verificationNote: row.verification_note,
     verificationUrl: row.verification_url,
     supersededBy: row.superseded_by,
+    rejectionReason: row.rejection_reason,
+    previousValue: before?.access_value ?? null,
+    previousStatus: before?.evidence_status ?? null,
   }
 }
 
@@ -124,14 +132,48 @@ export async function submitSharedReport(
   if (error) throw error
 }
 
-export async function loadReviewerReports(): Promise<FeatureReport[]> {
-  const { data, error } = await requireSupabase()
+const reportColumns =
+  'id,building_id,entrance_id,feature_key,feature_label,suggested_value,message,source_description,source_url,status,submitted_at,reviewed_at,verification_note,verification_url,superseded_by,rejection_reason'
+
+/** One page of the reviewer inbox, in the order sortInboxReports() describes. */
+export async function loadReviewerReports(tab: InboxTab, page: number): Promise<InboxPage> {
+  const client = requireSupabase()
+  const [from, to] = pageRange(page)
+  const base = client
     .from('correction_reports')
-    .select('id,building_id,entrance_id,feature_key,feature_label,suggested_value,message,source_description,source_url,status,submitted_at,reviewed_at,verification_note,verification_url,superseded_by')
+    .select(`${reportColumns},entrance_feature_history(access_value,evidence_status)`, { count: 'exact' })
+  const listQuery = tab === 'pending'
+    ? base.eq('status', 'pending').order('submitted_at', { ascending: true })
+    : base.neq('status', 'pending').order('reviewed_at', { ascending: false, nullsFirst: false }).order('submitted_at', { ascending: false })
+  const [list, pending] = await Promise.all([
+    listQuery.range(from, to),
+    tab === 'pending'
+      ? null
+      : client.from('correction_reports').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+  ])
+  if (list.error) throw list.error
+  if (pending?.error) throw pending.error
+  const rows: CorrectionReportRow[] = list.data ?? []
+  const total = list.count ?? rows.length
+  return {
+    reports: rows.map(toReport),
+    total,
+    pendingTotal: pending ? pending.count ?? 0 : total,
+  }
+}
+
+/** One page of the reports the signed-in user sent, newest first. */
+export async function loadMyReports(userId: string, page: number): Promise<ReportPage> {
+  const [from, to] = pageRange(page)
+  const { data, error, count } = await requireSupabase()
+    .from('correction_reports')
+    .select(reportColumns, { count: 'exact' })
+    .eq('submitted_by', userId)
     .order('submitted_at', { ascending: false })
+    .range(from, to)
   if (error) throw error
   const rows: CorrectionReportRow[] = data ?? []
-  return rows.map(toReport)
+  return { reports: rows.map(toReport), total: count ?? rows.length }
 }
 
 export async function checkReviewerAccess(user: Pick<User, 'id'>): Promise<boolean> {
@@ -157,6 +199,8 @@ export type ReviewerCheck = {
   // What the reviewer checked themselves, and how. Required for Verified.
   note: string
   url: string
+  // Why the report is rejected. Required for Rejected; the reporter sees it.
+  reason: string
 }
 
 export async function reviewSharedReport(
@@ -169,6 +213,7 @@ export async function reviewSharedReport(
     decision,
     verification_note: check.note.trim() || undefined,
     verification_url: check.url.trim() || undefined,
+    rejection_reason: decision === 'rejected' ? check.reason.trim() || undefined : undefined,
   })
   if (error) throw error
 }
