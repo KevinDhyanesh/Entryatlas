@@ -4,6 +4,7 @@ import type { AccessNeed } from '../data/features'
 import { loadSharedDirectory, subscribeToSharedFeatureChanges } from '../lib/entryAtlasData'
 import { friendlyErrorMessage } from '../lib/friendlyError'
 import { supabaseConfigured } from '../lib/supabaseClient'
+import { buildingIdFromRoute, buildingRoute } from './useRoute'
 
 /** The building list: the shared directory, or demo data in demo mode. Anyone can read it. */
 export function useDirectory() {
@@ -39,25 +40,30 @@ export function useDirectory() {
   return { buildings, loading, error, refresh, retry }
 }
 
-/** Search text, selected access needs and the selected building. */
-export function useBuildingSearch(buildings: DemoBuilding[]) {
+/**
+ * Search text, selected access needs and the selected building. The selected
+ * building lives in the URL (#/building/<id>), so it can be shared or
+ * bookmarked and back and forward work.
+ */
+export function useBuildingSearch(buildings: DemoBuilding[], route: string, navigate: (route: string) => void) {
   const [searchText, setSearchText] = useState('')
-  const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(
-    demoBuildings[0]?.id ?? null,
-  )
   const [selectedNeeds, setSelectedNeeds] = useState<AccessNeed[]>([])
 
   // On narrow screens the profile sits below the list, so move focus to it
   // after a choice. Otherwise the change happens out of sight.
   const profileTitleRef = useRef<HTMLHeadingElement>(null)
   function selectBuilding(buildingId: string) {
-    setSelectedBuildingId(buildingId)
+    navigate(buildingRoute(buildingId))
     if (window.matchMedia('(max-width: 53.75em)').matches) {
       window.requestAnimationFrame(() => profileTitleRef.current?.focus())
     }
   }
 
-  const { filteredBuildings, selectedBuilding } = filterBuildings(buildings, searchText, selectedBuildingId)
+  const { filteredBuildings, selectedBuilding, buildingNotFound } = filterBuildings(
+    buildings,
+    searchText,
+    buildingIdFromRoute(route),
+  )
 
   return {
     searchText,
@@ -66,20 +72,33 @@ export function useBuildingSearch(buildings: DemoBuilding[]) {
     setSelectedNeeds,
     filteredBuildings,
     selectedBuilding,
+    buildingNotFound,
     selectBuilding,
     profileTitleRef,
   }
 }
 
-/** Buildings whose name matches the search, and which of them the profile shows. */
-export function filterBuildings(buildings: DemoBuilding[], searchText: string, selectedBuildingId: string | null) {
+/** True when the search text is part of the building's name, description or area. */
+export function buildingMatchesSearch(building: DemoBuilding, searchText: string) {
   const normalizedSearch = searchText.trim().toLowerCase()
-  const filteredBuildings = buildings.filter((building) =>
-    building.name.toLowerCase().includes(normalizedSearch),
+  if (!normalizedSearch) return true
+  return [building.name, building.description, building.area].some((text) =>
+    text.toLowerCase().includes(normalizedSearch),
   )
-  const selectedBuilding =
-    filteredBuildings.find((building) => building.id === selectedBuildingId) ??
-    filteredBuildings[0] ??
-    null
-  return { filteredBuildings, selectedBuilding }
+}
+
+/**
+ * Buildings that match the search, and which building the profile shows.
+ *
+ * The profile follows the selection, not the search: typing never changes the
+ * building on screen. With nothing selected it shows the first building.
+ * A selected id that no building has gives no building and buildingNotFound.
+ */
+export function filterBuildings(buildings: DemoBuilding[], searchText: string, selectedBuildingId: string | null) {
+  const filteredBuildings = buildings.filter((building) => buildingMatchesSearch(building, searchText))
+  const selectedBuilding = selectedBuildingId === null
+    ? buildings[0] ?? null
+    : buildings.find((building) => building.id === selectedBuildingId) ?? null
+  const buildingNotFound = selectedBuildingId !== null && selectedBuilding === null && buildings.length > 0
+  return { filteredBuildings, selectedBuilding, buildingNotFound }
 }

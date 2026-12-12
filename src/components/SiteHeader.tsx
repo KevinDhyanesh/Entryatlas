@@ -1,5 +1,6 @@
 import { AppearanceControls } from './AppearanceControls'
 import type { Theme } from '../lib/displayPreferences'
+import { isDirectoryRoute } from '../hooks/useRoute'
 
 type SiteHeaderProps = {
   route: string
@@ -37,7 +38,7 @@ export function SiteHeader({
           <span className="brand-name">EntryAtlas</span>
         </a>
         <div className="header-actions">
-          {route !== 'directory' && (
+          {!isDirectoryRoute(route) && (
             <button className="header-link" type="button" onClick={() => onNavigate('directory')}>
               Campus directory
             </button>
