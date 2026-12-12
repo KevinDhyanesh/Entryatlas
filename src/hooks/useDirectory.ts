@@ -92,7 +92,7 @@ export function useBuildingSearch(buildings: DemoBuilding[], route: string, navi
 }
 
 /** True when the search text is part of the building's name, description or area. */
-export function buildingMatchesSearch(building: DemoBuilding, searchText: string) {
+function buildingMatchesSearch(building: DemoBuilding, searchText: string) {
   const normalizedSearch = searchText.trim().toLowerCase()
   if (!normalizedSearch) return true
   return [building.name, building.description, building.area].some((text) =>
