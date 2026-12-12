@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { demoBuildings, type DemoBuilding } from '../data/buildings'
 import type { AccessNeed } from '../data/features'
-import { loadSharedDirectory, subscribeToSharedFeatureChanges } from '../lib/entryAtlasData'
+import { applyFeatureRows, loadSharedDirectory, subscribeToSharedFeatureChanges } from '../lib/entryAtlasData'
 import { friendlyErrorMessage } from '../lib/friendlyError'
 import { supabaseConfigured } from '../lib/supabaseClient'
 import { buildingIdFromRoute, buildingRoute } from './useRoute'
@@ -11,6 +11,9 @@ export function useDirectory() {
   const [buildings, setBuildings] = useState<DemoBuilding[]>(supabaseConfigured ? [] : demoBuildings)
   const [loading, setLoading] = useState(supabaseConfigured)
   const [error, setError] = useState('')
+  // The latest list, for patching realtime changes into it.
+  const buildingsRef = useRef(buildings)
+  useEffect(() => { buildingsRef.current = buildings }, [buildings])
 
   async function refresh() {
     if (!supabaseConfigured) return
@@ -34,7 +37,17 @@ export function useDirectory() {
   useEffect(() => {
     if (!supabaseConfigured) return
     void refresh()
-    return subscribeToSharedFeatureChanges(() => { void refresh() })
+    // Realtime events come in batches. Updated rows are patched in place; only
+    // added or removed features, or rows we cannot place, reload the directory.
+    return subscribeToSharedFeatureChanges(({ rows, needsReload }) => {
+      if (needsReload) {
+        void refresh()
+        return
+      }
+      const next = applyFeatureRows(buildingsRef.current, rows)
+      if (next === null) void refresh()
+      else setBuildings(next)
+    })
   }, [])
 
   return { buildings, loading, error, refresh, retry }

@@ -2,6 +2,7 @@ import { IconMapPin } from '@tabler/icons-react'
 import type { Ref } from 'react'
 import type { DemoBuilding, DemoFeature } from '../data/buildings'
 import type { NewReport } from '../lib/demoReports'
+import { avifPath } from '../lib/images'
 import { EntranceSection } from './EntranceSection'
 import { StatusLegend } from './StatusLegend'
 
@@ -27,6 +28,7 @@ export function BuildingProfile({
   onNavigate,
   onSubmitReport,
 }: BuildingProfileProps) {
+  const imageAvif = building ? avifPath(building.imagePath) : null
   return (
     <section className="profile-pane" aria-labelledby="profile-title">
       {building ? (
@@ -38,7 +40,18 @@ export function BuildingProfile({
           </div>
           {building.imagePath && (
             <figure className="profile-image-figure">
-              <img key={building.id} className="profile-image profile-reveal" src={building.imagePath} alt={`Illustration of ${building.name} exterior`} />
+              <picture key={building.id}>
+                {imageAvif && <source srcSet={imageAvif} type="image/avif" />}
+                <img
+                  className="profile-image profile-reveal"
+                  src={building.imagePath}
+                  alt={`Illustration of ${building.name} exterior`}
+                  width={1200}
+                  height={675}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </picture>
             </figure>
           )}
 
