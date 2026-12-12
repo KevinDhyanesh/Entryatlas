@@ -49,6 +49,7 @@ export type Database = {
           feature_label: string
           id: string
           message: string
+          rejection_reason: string | null
           reviewed_at: string | null
           reviewer_id: string | null
           source_description: string | null
@@ -68,6 +69,7 @@ export type Database = {
           feature_label?: string
           id?: string
           message: string
+          rejection_reason?: string | null
           reviewed_at?: string | null
           reviewer_id?: string | null
           source_description?: string | null
@@ -87,6 +89,7 @@ export type Database = {
           feature_label?: string
           id?: string
           message?: string
+          rejection_reason?: string | null
           reviewed_at?: string | null
           reviewer_id?: string | null
           source_description?: string | null
@@ -331,6 +334,7 @@ export type Database = {
       review_correction: {
         Args: {
           decision: Database["public"]["Enums"]["correction_state"]
+          rejection_reason?: string
           report_id: string
           verification_note?: string
           verification_url?: string
@@ -342,6 +346,7 @@ export type Database = {
           feature_label: string
           id: string
           message: string
+          rejection_reason: string | null
           reviewed_at: string | null
           reviewer_id: string | null
           source_description: string | null

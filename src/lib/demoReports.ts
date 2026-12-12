@@ -3,6 +3,7 @@
 import type { DemoFeature } from '../data/buildings'
 import type { FeatureReport } from '../components/FeatureReportForm'
 import type { ReviewDecision } from './entryAtlasData'
+import { pageOf, sortInboxReports, type InboxPage, type InboxTab, type ReportPage } from './reportPages'
 
 export const demoReportsStorageKey = 'entryatlas-feature-reports'
 
@@ -46,6 +47,13 @@ export function normalizeFeatureReport(value: unknown): FeatureReport | null {
     verificationNote: typeof report.verificationNote === 'string' ? report.verificationNote : null,
     verificationUrl: typeof report.verificationUrl === 'string' ? report.verificationUrl : null,
     supersededBy: typeof report.supersededBy === 'string' ? report.supersededBy : null,
+    rejectionReason: typeof report.rejectionReason === 'string' ? report.rejectionReason : null,
+    previousValue: ['yes', 'no', 'limited', 'unknown'].includes(String(report.previousValue))
+      ? report.previousValue as FeatureReport['suggestedValue']
+      : null,
+    previousStatus: ['verified', 'reported', 'unknown'].includes(String(report.previousStatus))
+      ? report.previousStatus as NonNullable<FeatureReport['previousStatus']>
+      : null,
   }
 }
 
@@ -94,6 +102,15 @@ export function createDemoReport(
   }
 }
 
+export type DemoReview = {
+  note: string | null
+  url: string | null
+  // Required for Rejected; checked by the caller, as the database does.
+  reason: string | null
+  // The feature as the directory showed it before this review.
+  previous?: Pick<DemoFeature, 'value' | 'status'> | null
+}
+
 /**
  * Applies a reviewer decision to a pending report. Applying it (Reported or
  * Verified) closes the other pending reports on the same feature.
@@ -102,8 +119,7 @@ export function applyDemoReview(
   reports: FeatureReport[],
   reportId: string,
   decision: ReviewDecision,
-  note: string | null,
-  url: string | null,
+  review: DemoReview,
   now = new Date().toISOString(),
 ): FeatureReport[] {
   const reviewed = reports.find((report) => report.id === reportId && report.reviewStatus === 'pending')
@@ -111,7 +127,16 @@ export function applyDemoReview(
   const applied = decision !== 'rejected'
   return reports.map((report) => {
     if (report.id === reportId) {
-      return { ...report, reviewStatus: decision, reviewedAt: now, verificationNote: note, verificationUrl: url }
+      return {
+        ...report,
+        reviewStatus: decision,
+        reviewedAt: now,
+        verificationNote: review.note,
+        verificationUrl: review.url,
+        rejectionReason: applied ? null : review.reason,
+        previousValue: applied ? review.previous?.value ?? null : null,
+        previousStatus: applied ? review.previous?.status ?? null : null,
+      }
     }
     if (
       applied &&
@@ -123,6 +148,22 @@ export function applyDemoReview(
     }
     return report
   })
+}
+
+/** One page of the demo reviewer inbox, ordered as the database orders it. */
+export function demoInboxPage(reports: FeatureReport[], tab: InboxTab, page: number): InboxPage {
+  const list = sortInboxReports(reports, tab)
+  return {
+    reports: pageOf(list, page),
+    total: list.length,
+    pendingTotal: reports.filter((report) => report.reviewStatus === 'pending').length,
+  }
+}
+
+/** Demo mode has no accounts, so "My reports" is every report sent from this browser. */
+export function demoMyReportsPage(reports: FeatureReport[], page: number): ReportPage {
+  const list = [...reports].sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt))
+  return { reports: pageOf(list, page), total: list.length }
 }
 
 /** The feature as shown, with an accepted demo report filling in an Unknown row. */

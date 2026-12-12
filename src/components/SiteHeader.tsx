@@ -4,6 +4,8 @@ import type { Theme } from '../lib/displayPreferences'
 type SiteHeaderProps = {
   route: string
   canReview: boolean
+  // Signed in, or demo mode: someone with reports of their own to look at.
+  canSeeOwnReports: boolean
   signedIn: boolean
   showSignIn: boolean
   theme: Theme
@@ -17,6 +19,7 @@ type SiteHeaderProps = {
 export function SiteHeader({
   route,
   canReview,
+  canSeeOwnReports,
   signedIn,
   showSignIn,
   theme,
@@ -34,9 +37,19 @@ export function SiteHeader({
           <span className="brand-name">EntryAtlas</span>
         </a>
         <div className="header-actions">
-          {canReview && (
-            <button className="header-link" type="button" onClick={() => onNavigate(route === 'reviewer' ? 'directory' : 'reviewer')}>
-              {route === 'reviewer' ? 'Campus directory' : 'Reviewer inbox'}
+          {route !== 'directory' && (
+            <button className="header-link" type="button" onClick={() => onNavigate('directory')}>
+              Campus directory
+            </button>
+          )}
+          {canReview && route !== 'reviewer' && (
+            <button className="header-link" type="button" onClick={() => onNavigate('reviewer')}>
+              Reviewer inbox
+            </button>
+          )}
+          {canSeeOwnReports && route !== 'my-reports' && (
+            <button className="header-link" type="button" onClick={() => onNavigate('my-reports')}>
+              My reports
             </button>
           )}
           {signedIn ? (

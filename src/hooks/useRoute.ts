@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 const routeFromHash = () => window.location.hash.replace(/^#\/?/, '')
 
 /**
- * The current hash route (#/directory, #/login, #/signup, #/reviewer). The
+ * The current hash route (#/directory, #/login, #/signup, #/reviewer, #/my-reports). The
  * directory is public, so it is the default page.
  */
 export function useRoute() {
