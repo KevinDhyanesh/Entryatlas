@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { FeatureReport } from '../components/FeatureReportForm'
-import { demoBuildings } from '../data/buildings'
+import { demoBuildings, type DemoFeature } from '../data/buildings'
 import { filterBuildings } from '../hooks/useDirectory'
 import { DirectoryPage } from './DirectoryPage'
+import { MyReportsPage, reportOutcome } from './MyReportsPage'
 import { ReviewerPage } from './ReviewerPage'
 
 const noop = () => {}
@@ -88,16 +89,24 @@ const pendingReport: FeatureReport = {
   reviewedAt: null,
 }
 
+const identity = (_buildingId: string, _entranceId: string, feature: DemoFeature) => feature
+
 const renderReviewer = (overrides: Partial<Parameters<typeof ReviewerPage>[0]> = {}) =>
   renderToStaticMarkup(
     <ReviewerPage
       canReview
       demoMode
       email={undefined}
-      reports={[pendingReport]}
+      tab="pending"
+      page={0}
+      view={{ reports: [pendingReport], total: 1, pendingTotal: 1 }}
+      loading={false}
       buildings={demoBuildings}
+      displayFeature={identity}
       reviewingReportId={null}
       message={null}
+      onTabChange={noop}
+      onPageChange={noop}
       onReview={asyncNoop}
       onNavigate={noop}
       {...overrides}
@@ -118,6 +127,96 @@ describe('ReviewerPage', () => {
   })
 
   it('shows an empty inbox message when there are no reports', () => {
-    expect(renderReviewer({ reports: [] })).toContain('No reports to review')
+    expect(renderReviewer({ view: { reports: [], total: 0, pendingTotal: 0 } })).toContain('No reports to review')
+    expect(renderReviewer({ tab: 'reviewed', view: { reports: [], total: 0, pendingTotal: 3 } })).toContain('No reviewed reports yet')
+  })
+
+  it('shows the value in the directory now next to the suggested value', () => {
+    const current = demoBuildings[0].entrances[0].features[0]
+    const html = renderReviewer({
+      displayFeature: (_b, _e, feature) => ({ ...feature, value: 'no', status: 'reported' }),
+    })
+    expect(current.key).toBe(pendingReport.featureKey)
+    expect(html).toContain('In the directory now')
+    expect(html).toMatch(/In the directory now<\/dt><dd><span class="review-value"><span class="review-value-text">Not available<\/span>/)
+    expect(html).toMatch(/Suggested value<\/dt><dd><span class="review-value-text">Available<\/span>/)
+  })
+
+  it('says so when the suggested value is already in the directory', () => {
+    const html = renderReviewer({ displayFeature: (_b, _e, feature) => ({ ...feature, value: 'yes', status: 'reported' }) })
+    expect(html).toContain('The directory already shows this value.')
+  })
+
+  it('marks the open tab and keeps Reject off until there is a reason', () => {
+    const html = renderReviewer()
+    expect(html).toMatch(/aria-pressed="true">Pending/)
+    expect(html).toMatch(/aria-pressed="false">Reviewed/)
+    expect(html).toMatch(/disabled="">Reject report/)
+    expect(html).toContain('Reason for rejecting')
+  })
+
+  it('shows the value before the review and the rejection reason on reviewed reports', () => {
+    const html = renderReviewer({
+      tab: 'reviewed',
+      view: {
+        reports: [
+          { ...pendingReport, id: 'r2', reviewStatus: 'reported', reviewedAt: '2026-12-02T09:00:00.000Z', previousValue: 'unknown', previousStatus: 'unknown' },
+          { ...pendingReport, id: 'r3', reviewStatus: 'rejected', reviewedAt: '2026-12-02T09:00:00.000Z', rejectionReason: 'Duplicate report' },
+        ],
+        total: 2,
+        pendingTotal: 0,
+      },
+    })
+    expect(html).toContain('Before this review')
+    expect(html).toContain('Duplicate report')
+    expect(html).not.toContain('Accept as Reported')
+  })
+
+  it('adds page buttons only when the list is longer than one page', () => {
+    expect(renderReviewer()).not.toContain('Next page')
+    const html = renderReviewer({ page: 1, view: { reports: [pendingReport], total: 45, pendingTotal: 45 } })
+    expect(html).toContain('Showing 21 to 40 of 45')
+    expect(html).toContain('aria-label="Pending report pages"')
+  })
+})
+
+const renderMyReports = (overrides: Partial<Parameters<typeof MyReportsPage>[0]> = {}) =>
+  renderToStaticMarkup(
+    <MyReportsPage
+      demoMode={false}
+      page={0}
+      view={{ reports: [{ ...pendingReport, reviewStatus: 'rejected', reviewedAt: '2026-12-02T09:00:00.000Z', rejectionReason: 'The ramp was removed in November.' }], total: 1 }}
+      loading={false}
+      error=""
+      buildings={demoBuildings}
+      onPageChange={noop}
+      onRetry={noop}
+      onNavigate={noop}
+      {...overrides}
+    />,
+  )
+
+describe('MyReportsPage', () => {
+  it("shows each report's outcome and the reviewer's reason for a rejection", () => {
+    const html = renderMyReports()
+    expect(html).toContain('Not accepted.')
+    expect(html).toContain('The ramp was removed in November.')
+    expect(html).toContain(demoBuildings[0].name)
+  })
+
+  it('explains how to send a report when there are none', () => {
+    expect(renderMyReports({ view: { reports: [], total: 0 } })).toContain('You have not sent any reports yet')
+  })
+
+  it('offers a retry when the reports fail to load', () => {
+    const html = renderMyReports({ error: 'Something went wrong on our side.', view: { reports: [], total: 0 } })
+    expect(html).toContain('role="alert"')
+    expect(html).toContain('Try again')
+    expect(html).not.toContain('You have not sent any reports yet')
+  })
+
+  it('describes every outcome in plain words', () => {
+    expect(reportOutcome({ ...pendingReport })).toBe('Waiting for a reviewer.')
+    expect(reportOutcome({ ...pendingReport, reviewStatus: 'superseded' })).toContain('another report')
   })
 })

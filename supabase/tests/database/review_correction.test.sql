@@ -1,7 +1,7 @@
 -- review_correction(): the only way a report changes the directory.
 -- Runs inside a transaction that is rolled back, so it leaves no data behind.
 begin;
-select plan(27);
+select plan(31);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-0000000000a1', 'reviewer@example.test'),
@@ -127,14 +127,27 @@ select throws_ok(
 select is(
   (select status::text from public.correction_reports where id = '00000000-0000-4000-8000-000000000005'),
   'pending', 'the refused report stays pending');
+select throws_ok(
+  $$select public.review_correction('00000000-0000-4000-8000-000000000005', 'rejected')$$,
+  '23514', null, 'rejecting needs a reason');
+select throws_ok(
+  $$select public.review_correction('00000000-0000-4000-8000-000000000005', 'rejected', null, null, '   ')$$,
+  '23514', null, 'a blank rejection reason does not count');
+select throws_ok(
+  $$select public.review_correction('00000000-0000-4000-8000-000000000005', 'rejected', null, null, repeat('x', 501))$$,
+  '22001', null, 'the rejection reason is limited to 500 characters');
 select is(
-  (public.review_correction('00000000-0000-4000-8000-000000000005', 'rejected')).status,
-  'rejected'::public.correction_state, 'a report can be rejected');
+  (public.review_correction('00000000-0000-4000-8000-000000000005', 'rejected', null, null,
+    '  The rails were still there on 10 Dec  ')).status,
+  'rejected'::public.correction_state, 'a report can be rejected with a reason');
 select is(
   (select status::text from public.correction_reports where id = '00000000-0000-4000-8000-000000000006'),
   'pending', 'rejecting a report does not supersede the others');
 
 reset role;
+select is(
+  (select rejection_reason from public.correction_reports where id = '00000000-0000-4000-8000-000000000005'),
+  'The rails were still there on 10 Dec', 'the trimmed rejection reason is saved on the report');
 select results_eq(
   $$select access_value::text, evidence_status::text from public.entrance_features
     where entrance_id = 'north-library-main' and feature_key = 'handrails'$$,

@@ -5,10 +5,11 @@ import { SiteHeader } from './components/SiteHeader'
 import { useAuth } from './hooks/useAuth'
 import { useBuildingSearch, useDirectory } from './hooks/useDirectory'
 import { useDisplayPreferences } from './hooks/useDisplayPreferences'
-import { useReviewInbox, useReviewQueueUpdates } from './hooks/useReviewInbox'
+import { useMyReports, useReviewInbox, useReviewQueue } from './hooks/useReviewInbox'
 import { useRoute } from './hooks/useRoute'
 import { supabaseConfigured } from './lib/supabaseClient'
 import { DirectoryPage } from './pages/DirectoryPage'
+import { MyReportsPage } from './pages/MyReportsPage'
 import { ReviewerPage } from './pages/ReviewerPage'
 import './styles.css'
 
@@ -17,18 +18,31 @@ function App() {
   const display = useDisplayPreferences()
   const directory = useDirectory()
   const search = useBuildingSearch(directory.buildings)
-  const inbox = useReviewInbox(directory.refresh)
+  const inbox = useReviewInbox(directory.refresh, directory.buildings)
   const auth = useAuth({
     navigate: setRoute,
-    setFeatureReports: inbox.setFeatureReports,
     setReviewerMessage: inbox.setReviewerMessage,
   })
-  useReviewQueueUpdates(auth.reviewerAccess, inbox.setFeatureReports, inbox.setReviewerMessage)
 
   // Demo mode (no Supabase settings) has no accounts: reports and reviews stay
   // in this browser, so the demo reviewer inbox is open to whoever runs it.
   const demoMode = !supabaseConfigured
   const canReview = demoMode || (auth.user !== null && auth.reviewerAccess)
+  const canSeeOwnReports = demoMode || auth.user !== null
+  const queue = useReviewQueue({
+    enabled: canReview,
+    demoReports: inbox.featureReports,
+    setReviewerMessage: inbox.setReviewerMessage,
+  })
+  const myReports = useMyReports({
+    userId: auth.user?.id ?? null,
+    active: route === 'my-reports',
+    demoReports: inbox.featureReports,
+  })
+
+  async function review(...args: Parameters<typeof inbox.reviewReport>) {
+    if (await inbox.reviewReport(...args)) await queue.reload()
+  }
 
   function navigate(nextRoute: string) {
     setRoute(nextRoute)
@@ -41,7 +55,7 @@ function App() {
     if (!auth.authReady) return
     if (auth.user && (route === 'login' || route === 'signup')) {
       navigate('directory')
-    } else if (!auth.user && supabaseConfigured && route === 'reviewer') {
+    } else if (!auth.user && supabaseConfigured && (route === 'reviewer' || route === 'my-reports')) {
       navigate('login')
     }
   }, [auth.authReady, auth.user?.id, route])
@@ -57,6 +71,7 @@ function App() {
       <SiteHeader
         route={route}
         canReview={canReview}
+        canSeeOwnReports={canSeeOwnReports}
         signedIn={auth.user !== null}
         showSignIn={supabaseConfigured && route !== 'login' && route !== 'signup'}
         theme={display.theme}
@@ -71,7 +86,7 @@ function App() {
     </div>
   )
 
-  const needsAuthCheck = route === 'login' || route === 'signup' || route === 'reviewer'
+  const needsAuthCheck = route === 'login' || route === 'signup' || route === 'reviewer' || route === 'my-reports'
   if (!auth.authReady && needsAuthCheck) {
     return shell(
       <div className="app-loading" role="status">
@@ -82,7 +97,7 @@ function App() {
     )
   }
 
-  if (route === 'login' || route === 'signup' || (route === 'reviewer' && !demoMode && !auth.user)) {
+  if (route === 'login' || route === 'signup' || ((route === 'reviewer' || route === 'my-reports') && !demoMode && !auth.user)) {
     const mode: AuthMode = route === 'signup' ? 'signup' : 'login'
     return shell(
       <AuthPage
@@ -103,11 +118,33 @@ function App() {
         canReview={canReview}
         demoMode={demoMode}
         email={auth.user?.email}
-        reports={inbox.featureReports}
+        tab={queue.tab}
+        page={queue.page}
+        view={queue.view}
+        loading={queue.loading}
         buildings={directory.buildings}
+        displayFeature={inbox.displayFeature}
         reviewingReportId={inbox.reviewingReportId}
         message={inbox.reviewerMessage}
-        onReview={inbox.reviewReport}
+        onTabChange={queue.setTab}
+        onPageChange={queue.setPage}
+        onReview={review}
+        onNavigate={navigate}
+      />,
+    )
+  }
+
+  if (route === 'my-reports') {
+    return shell(
+      <MyReportsPage
+        demoMode={demoMode}
+        page={myReports.page}
+        view={myReports.view}
+        loading={myReports.loading}
+        error={myReports.error}
+        buildings={directory.buildings}
+        onPageChange={myReports.setPage}
+        onRetry={() => void myReports.reload()}
         onNavigate={navigate}
       />,
     )
