@@ -1,7 +1,7 @@
 import type { DemoFeature } from '../data/buildings'
 
 /** After this many months without a fresh check, a detail is marked "Review due". */
-export const reviewDueAfterMonths = 12
+const reviewDueAfterMonths = 12
 
 /** The most recent date someone looked at this detail: checked, else reviewed, else reported. */
 export function lastLookedAt(feature: DemoFeature): string | null {

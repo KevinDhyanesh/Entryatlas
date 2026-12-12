@@ -13,12 +13,12 @@
 
 export type Theme = 'light' | 'dark'
 
-export const THEME_KEY = 'entryatlas-theme'
-export const TEXT_SCALE_KEY = 'entryatlas-text-scale'
+const THEME_KEY = 'entryatlas-theme'
+const TEXT_SCALE_KEY = 'entryatlas-text-scale'
 /** Saved by earlier versions, which zoomed the whole page (0.85 to 1.2). */
-export const LEGACY_ZOOM_KEY = 'entryatlas-zoom'
+const LEGACY_ZOOM_KEY = 'entryatlas-zoom'
 
-export const TEXT_SCALES = [0.9, 1, 1.1, 1.25, 1.4, 1.6] as const
+const TEXT_SCALES = [0.9, 1, 1.1, 1.25, 1.4, 1.6] as const
 
 export function parseThemeChoice(value: string | null): Theme | null {
   return value === 'light' || value === 'dark' ? value : null
