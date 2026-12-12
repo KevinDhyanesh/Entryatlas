@@ -84,7 +84,7 @@ export function BuildingList({
           ) : (
             <>
               <p className="empty-state-title">No building matches “{searchText.trim()}”</p>
-              <p>Check the spelling, or search for part of the name.</p>
+              <p>Check the spelling, or search for part of a building's name, what it is used for, or its area.</p>
               <button className="button" type="button" onClick={onClearSearch}>
                 Clear search
               </button>

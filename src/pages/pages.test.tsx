@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { FeatureReport } from '../components/FeatureReportForm'
 import { demoBuildings, type DemoFeature } from '../data/buildings'
 import { filterBuildings } from '../hooks/useDirectory'
+import { buildingIdFromRoute, buildingRoute, isDirectoryRoute } from '../hooks/useRoute'
 import { DirectoryPage } from './DirectoryPage'
 import { MyReportsPage, reportOutcome } from './MyReportsPage'
 import { ReviewerPage } from './ReviewerPage'
@@ -43,13 +44,49 @@ describe('filterBuildings', () => {
     expect(filteredBuildings.map((building) => building.id)).toEqual(['north-library'])
   })
 
-  it('falls back to the first match when the selected building is filtered out', () => {
-    const { selectedBuilding } = filterBuildings(demoBuildings, 'arts', 'north-library')
-    expect(selectedBuilding?.id).toBe('arts-hall')
+  it('also matches what a building is used for and its area', () => {
+    expect(filterBuildings(demoBuildings, 'dining', null).filteredBuildings.map((building) => building.id))
+      .toEqual(['student-union', 'cedar-commons'])
+    expect(filterBuildings(demoBuildings, 'north quad', null).filteredBuildings.map((building) => building.id))
+      .toEqual(['north-library'])
   })
 
-  it('selects nothing when no building matches', () => {
-    expect(filterBuildings(demoBuildings, 'zzz', 'north-library').selectedBuilding).toBeNull()
+  it('keeps the selected building on screen while the search filters it out of the list', () => {
+    const { filteredBuildings, selectedBuilding } = filterBuildings(demoBuildings, 'arts', 'north-library')
+    expect(filteredBuildings.map((building) => building.id)).toEqual(['arts-hall'])
+    expect(selectedBuilding?.id).toBe('north-library')
+    expect(filterBuildings(demoBuildings, 'zzz', 'north-library').selectedBuilding?.id).toBe('north-library')
+  })
+
+  it('shows the first building when none is selected, whatever the search', () => {
+    expect(filterBuildings(demoBuildings, 'arts', null).selectedBuilding?.id).toBe(demoBuildings[0].id)
+  })
+
+  it('reports a selected id that no building has', () => {
+    const result = filterBuildings(demoBuildings, '', 'no-such-building')
+    expect(result.selectedBuilding).toBeNull()
+    expect(result.buildingNotFound).toBe(true)
+    // Still loading: nothing to compare against yet.
+    expect(filterBuildings([], '', 'north-library').buildingNotFound).toBe(false)
+  })
+})
+
+describe('building routes', () => {
+  it('round-trips a building id through the URL', () => {
+    expect(buildingRoute('north-library')).toBe('building/north-library')
+    expect(buildingIdFromRoute(buildingRoute('a b/c'))).toBe('a b/c')
+  })
+
+  it('finds no building in other routes or broken ones', () => {
+    expect(buildingIdFromRoute('directory')).toBeNull()
+    expect(buildingIdFromRoute('building/')).toBeNull()
+    expect(buildingIdFromRoute('building/%E0%A4%A')).toBeNull()
+  })
+
+  it('treats building routes as the directory page', () => {
+    expect(isDirectoryRoute('directory')).toBe(true)
+    expect(isDirectoryRoute('building/north-library')).toBe(true)
+    expect(isDirectoryRoute('reviewer')).toBe(false)
   })
 })
 
@@ -71,6 +108,21 @@ describe('DirectoryPage', () => {
     const html = renderDirectory({ demoMode: false, loadError: 'Something went wrong on our side.' })
     expect(html).toContain('role="alert"')
     expect(html).toContain('Try again')
+  })
+
+  it('says so when the link names a building that does not exist', () => {
+    const html = renderDirectory({ selectedBuilding: null, buildingNotFound: true })
+    expect(html).toContain('Building not found')
+  })
+
+  it('marks an old Verified detail as review due', () => {
+    const old = '2020-01-01T00:00:00Z'
+    const html = renderDirectory({
+      displayFeature: (_buildingId, _entranceId, feature) =>
+        ({ ...feature, status: 'verified', value: 'yes', checkedAt: old }),
+    })
+    expect(html).toContain('Review due')
+    expect(renderDirectory()).not.toContain('Review due')
   })
 })
 

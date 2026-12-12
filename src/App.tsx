@@ -17,7 +17,6 @@ function App() {
   const { route, navigate: setRoute } = useRoute()
   const display = useDisplayPreferences()
   const directory = useDirectory()
-  const search = useBuildingSearch(directory.buildings)
   const inbox = useReviewInbox(directory.refresh, directory.buildings)
   const auth = useAuth({
     navigate: setRoute,
@@ -39,6 +38,8 @@ function App() {
     active: route === 'my-reports',
     demoReports: inbox.featureReports,
   })
+
+  const search = useBuildingSearch(directory.buildings, route, navigate)
 
   async function review(...args: Parameters<typeof inbox.reviewReport>) {
     if (await inbox.reviewReport(...args)) await queue.reload()
@@ -163,6 +164,7 @@ function App() {
       onNeedsChange={search.setSelectedNeeds}
       filteredBuildings={search.filteredBuildings}
       selectedBuilding={search.selectedBuilding}
+      buildingNotFound={search.buildingNotFound}
       onSelectBuilding={search.selectBuilding}
       profileTitleRef={search.profileTitleRef}
       canSuggest={demoMode || auth.user !== null}
