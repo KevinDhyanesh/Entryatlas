@@ -19,6 +19,7 @@ type DirectoryPageProps = {
   onNeedsChange: (needs: AccessNeed[]) => void
   filteredBuildings: DemoBuilding[]
   selectedBuilding: DemoBuilding | null
+  buildingNotFound?: boolean
   onSelectBuilding: (buildingId: string) => void
   profileTitleRef: Ref<HTMLHeadingElement>
   canSuggest: boolean
@@ -40,6 +41,7 @@ export function DirectoryPage({
   onNeedsChange,
   filteredBuildings,
   selectedBuilding,
+  buildingNotFound = false,
   onSelectBuilding,
   profileTitleRef,
   canSuggest,
@@ -59,13 +61,13 @@ export function DirectoryPage({
         <div className="directory-controls">
           <label className="search-box" htmlFor="building-search">
             <IconSearch aria-hidden="true" size={20} stroke={1.75} />
-            <span className="visually-hidden">Search buildings</span>
+            <span className="visually-hidden">Search buildings by name, use or area</span>
             <input
               id="building-search"
               type="search"
               value={searchText}
               onChange={(event) => onSearchChange(event.target.value)}
-              placeholder="Search buildings"
+              placeholder="Search by building, use or area"
             />
           </label>
           <NeedsSelector selectedNeeds={selectedNeeds} onChange={onNeedsChange} />
@@ -104,6 +106,7 @@ export function DirectoryPage({
 
         <BuildingProfile
           building={selectedBuilding}
+          notFound={buildingNotFound}
           titleRef={profileTitleRef}
           canSuggest={canSuggest}
           authReady={authReady}

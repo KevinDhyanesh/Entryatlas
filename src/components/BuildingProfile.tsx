@@ -7,6 +7,8 @@ import { StatusLegend } from './StatusLegend'
 
 type BuildingProfileProps = {
   building: DemoBuilding | null
+  // The URL named a building that the directory does not have.
+  notFound?: boolean
   titleRef: Ref<HTMLHeadingElement>
   canSuggest: boolean
   authReady: boolean
@@ -17,6 +19,7 @@ type BuildingProfileProps = {
 
 export function BuildingProfile({
   building,
+  notFound = false,
   titleRef,
   canSuggest,
   authReady,
@@ -60,6 +63,11 @@ export function BuildingProfile({
             ))
           )}
         </>
+      ) : notFound ? (
+        <div className="profile-empty-state">
+          <h2 id="profile-title" ref={titleRef} tabIndex={-1}>Building not found</h2>
+          <p>This link names a building that is not in the directory. Pick a building from the list to see its entrances.</p>
+        </div>
       ) : (
         <div className="profile-empty-state">
           <h2 id="profile-title">Choose a building</h2>
