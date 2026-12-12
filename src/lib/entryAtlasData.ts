@@ -27,7 +27,7 @@ type CorrectionReportRow = Pick<
 
 // The database limits `buildings.icon` to the same names; anything else falls
 // back to the plain building icon.
-export function toBuildingIconName(value: string): BuildingIconName {
+function toBuildingIconName(value: string): BuildingIconName {
   return (buildingIconNames as readonly string[]).includes(value) ? value as BuildingIconName : 'building'
 }
 
@@ -206,12 +206,6 @@ export async function checkReviewerAccess(user: Pick<User, 'id'>): Promise<boole
   const { data, error } = await requireSupabase().rpc('is_entryatlas_reviewer')
   if (error) throw error
   return data === true && Boolean(user.id)
-}
-
-export async function signInReviewer(email: string, password: string): Promise<User> {
-  const { data, error } = await requireSupabase().auth.signInWithPassword({ email, password })
-  if (error) throw error
-  return data.user
 }
 
 export async function signOutReviewer() {

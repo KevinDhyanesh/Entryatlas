@@ -5,7 +5,7 @@ import type { FeatureReport } from '../components/FeatureReportForm'
 import type { ReviewDecision } from './entryAtlasData'
 import { pageOf, sortInboxReports, type InboxPage, type InboxTab, type ReportPage } from './reportPages'
 
-export const demoReportsStorageKey = 'entryatlas-feature-reports'
+const demoReportsStorageKey = 'entryatlas-feature-reports'
 
 export type NewReport = Pick<
   FeatureReport,

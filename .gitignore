@@ -5,3 +5,9 @@ dist/
 .env.*
 !.env.example
 .DS_Store
+coverage/
+*.log
+*.tsbuildinfo
+__pycache__/
+supabase/.temp/
+supabase/.branches/
