@@ -34,7 +34,7 @@ export function SiteHeader({
     <header className="site-header">
       <div className="header-inner">
         <a className="brand-lockup" href="#/directory" aria-label="EntryAtlas home" onClick={() => onNavigate('directory')}>
-          <img className="brand-logo" src="/entryatlas-logo.jpeg" alt="" />
+          <img className="brand-logo" src="/entryatlas-logo-small.webp" alt="" width={56} height={44} />
           <span className="brand-name">EntryAtlas</span>
         </a>
         <div className="header-actions">

@@ -31,7 +31,27 @@ const fake = vi.hoisted(() => {
     }
   }
 
-  return { tables, inserts, calls, rpc, client: { from, rpc } }
+  // Realtime: keep the handler so tests can send events.
+  const state: { channelHandler: ((payload: Record<string, unknown>) => void) | null } = { channelHandler: null }
+  const channel = () => {
+    const ch = {
+      on: (_type: string, _filter: unknown, handler: (payload: Record<string, unknown>) => void) => {
+        state.channelHandler = handler
+        return ch
+      },
+      subscribe: () => ch,
+    }
+    return ch
+  }
+
+  return {
+    tables,
+    inserts,
+    calls,
+    rpc,
+    get channelHandler() { return state.channelHandler },
+    client: { from, rpc, channel, removeChannel: vi.fn(async () => 'ok') },
+  }
 })
 
 vi.mock('./supabaseClient', () => ({ supabase: fake.client, supabaseConfigured: true }))
@@ -45,44 +65,58 @@ beforeEach(() => {
   fake.rpc.mockClear()
 })
 
-describe('loadSharedDirectory', () => {
-  it('nests entrances and features under their building and maps the columns', async () => {
-    fake.tables.buildings = {
-      data: [
-        { id: 'arts-hall', name: 'Arts Hall', description: 'Studios', area: 'Garden Walk', image_path: '', icon: 'not-an-icon' },
-        { id: 'north-library', name: 'North Library', description: 'Books', area: 'North Quad', image_path: '/images/north-library.jpg', icon: 'library' },
-      ],
-      error: null,
-    }
-    fake.tables.entrances = {
-      data: [
-        { id: 'north-library-main', building_id: 'north-library', label: 'Main entrance', location_description: 'Front' },
-      ],
-      error: null,
-    }
-    fake.tables.entrance_features = {
-      data: [
-        {
-          id: 'f1',
-          entrance_id: 'north-library-main',
-          feature_key: 'ramp',
-          feature_label: 'Ramp',
-          display_order: 8,
-          access_value: 'yes',
-          evidence_status: 'verified',
-          observation: 'Ramp on the left',
-          source_description: 'Site visit',
-          source_url: null,
-          verification_note: 'Walked it',
-          verification_url: 'https://example.test/photo',
-          checked_at: '2026-12-01T10:00:00Z',
-          reported_at: '2026-11-30T10:00:00Z',
-          last_reviewed_at: '2026-12-01T10:00:00Z',
-        },
-      ],
-      error: null,
-    }
+const rampRow = {
+  id: 'f1',
+  entrance_id: 'north-library-main',
+  feature_key: 'ramp',
+  feature_label: 'Ramp',
+  display_order: 8,
+  access_value: 'yes' as const,
+  evidence_status: 'verified' as const,
+  observation: 'Ramp on the left',
+  source_description: 'Site visit',
+  source_url: null,
+  verification_note: 'Walked it',
+  verification_url: 'https://example.test/photo',
+  checked_at: '2026-12-01T10:00:00Z',
+  reported_at: '2026-11-30T10:00:00Z',
+  last_reviewed_at: '2026-12-01T10:00:00Z',
+}
 
+const setUpDirectory = () => {
+  fake.tables.buildings = {
+    data: [
+      { id: 'arts-hall', name: 'Arts Hall', description: 'Studios', area: 'Garden Walk', image_path: '', icon: 'not-an-icon', entrances: [] },
+      {
+        id: 'north-library',
+        name: 'North Library',
+        description: 'Books',
+        area: 'North Quad',
+        image_path: '/images/north-library.jpg',
+        icon: 'library',
+        entrances: [
+          { id: 'north-library-main', label: 'Main entrance', location_description: 'Front', entrance_features: [rampRow] },
+        ],
+      },
+    ],
+    error: null,
+  }
+}
+
+describe('loadSharedDirectory', () => {
+  it('loads everything in one nested request, ordered by name and display order', async () => {
+    setUpDirectory()
+    await data.loadSharedDirectory()
+    const selects = fake.calls.filter((call) => call[1] === 'select')
+    expect(selects).toHaveLength(1)
+    expect(selects[0][0]).toBe('buildings')
+    expect(String(selects[0][2])).toContain('entrances(id,label,location_description,entrance_features(')
+    expect(fake.calls).toContainEqual(['buildings', 'order', 'name'])
+    expect(fake.calls).toContainEqual(['buildings', 'order', 'display_order', { referencedTable: 'entrances.entrance_features' }])
+  })
+
+  it('maps the nested rows to buildings, entrances and features', async () => {
+    setUpDirectory()
     const buildings = await data.loadSharedDirectory()
 
     expect(buildings.map((building) => building.id)).toEqual(['arts-hall', 'north-library'])
@@ -116,8 +150,50 @@ describe('loadSharedDirectory', () => {
   })
 
   it('passes database errors on instead of showing an empty directory', async () => {
-    fake.tables.entrances = { data: null, error: new Error('permission denied for table entrances') }
+    fake.tables.buildings = { data: null, error: new Error('permission denied for table entrances') }
     await expect(data.loadSharedDirectory()).rejects.toThrow('permission denied')
+  })
+})
+
+describe('applyFeatureRows', () => {
+  it('replaces only the changed feature', async () => {
+    setUpDirectory()
+    const buildings = await data.loadSharedDirectory()
+    const next = data.applyFeatureRows(buildings, [{ ...rampRow, access_value: 'no', observation: 'Ramp closed' }])
+    expect(next?.[1].entrances[0].features[0]).toMatchObject({ value: 'no', observation: 'Ramp closed' })
+    // Untouched buildings keep their identity, so React can skip them.
+    expect(next?.[0]).toBe(buildings[0])
+  })
+
+  it('asks for a reload when a row belongs to no known feature', async () => {
+    setUpDirectory()
+    const buildings = await data.loadSharedDirectory()
+    expect(data.applyFeatureRows(buildings, [{ ...rampRow, entrance_id: 'elsewhere' }])).toBeNull()
+    expect(data.applyFeatureRows(buildings, [{ ...rampRow, feature_key: 'lift' }])).toBeNull()
+  })
+})
+
+describe('subscribeToSharedFeatureChanges', () => {
+  it('gathers events for a moment and passes them on together', () => {
+    vi.useFakeTimers()
+    const onChange = vi.fn()
+    const unsubscribe = data.subscribeToSharedFeatureChanges(onChange)
+    const emit = fake.channelHandler!
+    emit({ eventType: 'UPDATE', new: rampRow })
+    emit({ eventType: 'UPDATE', new: { ...rampRow, feature_key: 'door' } })
+    vi.advanceTimersByTime(data.realtimeDebounceMs - 1)
+    expect(onChange).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange.mock.calls[0][0]).toMatchObject({ needsReload: false })
+    expect(onChange.mock.calls[0][0].rows).toHaveLength(2)
+
+    emit({ eventType: 'INSERT', new: rampRow })
+    vi.advanceTimersByTime(data.realtimeDebounceMs)
+    expect(onChange.mock.calls[1][0]).toMatchObject({ rows: [], needsReload: true })
+
+    unsubscribe()
+    vi.useRealTimers()
   })
 })
 

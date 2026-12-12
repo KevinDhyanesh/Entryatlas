@@ -53,25 +53,24 @@ function toFeature(row: EntranceFeatureRow): DemoFeature {
   }
 }
 
+const featureColumns =
+  'id,entrance_id,feature_key,feature_label,display_order,access_value,evidence_status,observation,source_description,source_url,verification_note,verification_url,checked_at,reported_at,last_reviewed_at'
+
+type NestedBuildingRow = BuildingRow & {
+  entrances: Array<Omit<EntranceRow, 'building_id'> & { entrance_features: EntranceFeatureRow[] }>
+}
+
+/** The whole directory in one request: buildings with their entrances and features nested. */
 export async function loadSharedDirectory(): Promise<DemoBuilding[]> {
-  const client = requireSupabase()
-  const [buildingResult, entranceResult, featureResult] = await Promise.all([
-    client.from('buildings').select('id,name,description,area,image_path,icon').order('name'),
-    client.from('entrances').select('id,building_id,label,location_description'),
-    client
-      .from('entrance_features')
-      .select('id,entrance_id,feature_key,feature_label,display_order,access_value,evidence_status,observation,source_description,source_url,verification_note,verification_url,checked_at,reported_at,last_reviewed_at')
-      .order('display_order'),
-  ])
+  const { data, error } = await requireSupabase()
+    .from('buildings')
+    .select(`id,name,description,area,image_path,icon,entrances(id,label,location_description,entrance_features(${featureColumns}))`)
+    .order('name')
+    .order('id', { referencedTable: 'entrances' })
+    .order('display_order', { referencedTable: 'entrances.entrance_features' })
+  if (error) throw error
 
-  if (buildingResult.error) throw buildingResult.error
-  if (entranceResult.error) throw entranceResult.error
-  if (featureResult.error) throw featureResult.error
-
-  const buildings: BuildingRow[] = buildingResult.data ?? []
-  const entrances: EntranceRow[] = entranceResult.data ?? []
-  const features: EntranceFeatureRow[] = featureResult.data ?? []
-
+  const buildings: NestedBuildingRow[] = data ?? []
   return buildings.map((building) => ({
     id: building.id,
     name: building.name,
@@ -79,17 +78,44 @@ export async function loadSharedDirectory(): Promise<DemoBuilding[]> {
     area: building.area,
     imagePath: building.image_path,
     icon: toBuildingIconName(building.icon),
-    entrances: entrances
-      .filter((entrance) => entrance.building_id === building.id)
-      .map((entrance) => ({
-        id: entrance.id,
-        label: entrance.label,
-        locationDescription: entrance.location_description,
-        features: features
-          .filter((feature) => feature.entrance_id === entrance.id)
-          .map(toFeature),
-      })),
+    entrances: (building.entrances ?? []).map((entrance) => ({
+      id: entrance.id,
+      label: entrance.label,
+      locationDescription: entrance.location_description,
+      features: (entrance.entrance_features ?? []).map(toFeature),
+    })),
   }))
+}
+
+/**
+ * Puts changed feature rows into the directory without reloading it. Returns
+ * null when a row belongs to no known entrance or feature, so the caller
+ * should reload everything instead.
+ */
+export function applyFeatureRows(buildings: DemoBuilding[], rows: EntranceFeatureRow[]): DemoBuilding[] | null {
+  let next = buildings
+  for (const row of rows) {
+    let found = false
+    next = next.map((building) => {
+      if (!building.entrances.some((entrance) => entrance.id === row.entrance_id)) return building
+      return {
+        ...building,
+        entrances: building.entrances.map((entrance) => {
+          if (entrance.id !== row.entrance_id) return entrance
+          return {
+            ...entrance,
+            features: entrance.features.map((feature) => {
+              if (feature.key !== row.feature_key) return feature
+              found = true
+              return toFeature(row)
+            }),
+          }
+        }),
+      }
+    })
+    if (!found) return null
+  }
+  return next
 }
 
 function toReport(row: CorrectionReportRow): FeatureReport {
@@ -218,19 +244,41 @@ export async function reviewSharedReport(
   if (error) throw error
 }
 
-export function subscribeToSharedFeatureChanges(onChange: () => void) {
+/** What changed in entrance_features since the last call: updated rows, or something only a reload can show. */
+export type FeatureChanges = { rows: EntranceFeatureRow[]; needsReload: boolean }
+
+/** How long to gather realtime events before passing them on. A review changes several rows at once. */
+export const realtimeDebounceMs = 300
+
+export function subscribeToSharedFeatureChanges(onChange: (changes: FeatureChanges) => void) {
   if (!supabase) return () => undefined
   const client = supabase
+  let pending: FeatureChanges = { rows: [], needsReload: false }
+  let timer: ReturnType<typeof setTimeout> | undefined
+
   const channel = client
     .channel('entryatlas-shared-directory')
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'entrance_features' },
-      onChange,
+      (payload) => {
+        if (payload.eventType === 'UPDATE' && payload.new && 'feature_key' in payload.new) {
+          pending.rows.push(payload.new as EntranceFeatureRow)
+        } else {
+          pending.needsReload = true
+        }
+        clearTimeout(timer)
+        timer = setTimeout(() => {
+          const changes = pending
+          pending = { rows: [], needsReload: false }
+          onChange(changes)
+        }, realtimeDebounceMs)
+      },
     )
     .subscribe()
 
   return () => {
+    clearTimeout(timer)
     void client.removeChannel(channel)
   }
 }

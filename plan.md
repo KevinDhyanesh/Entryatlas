@@ -48,7 +48,6 @@ We will not add automatic route-finding, real campus measurements, public accoun
 - `src/pages/EditorDemoPage.tsx` — simulated editor review, clearly labelled demo-only.
 - `src/components/` — small reusable pieces such as evidence labels and entrance cards.
 - `src/styles.css` — shared colors, layout, keyboard focus, and mobile styles.
-- `public/manus-routes.json` — declares the web pages for Preview.
 - `README.md` — project summary, setup steps, demo limitations, screenshots later, and GitHub instructions.
 
 ## Proposed visual direction
