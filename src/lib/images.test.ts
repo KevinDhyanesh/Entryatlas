@@ -19,12 +19,13 @@ describe('avifPath', () => {
       Object.keys(import.meta.glob('../../public/images/*.{jpg,avif}')).map((path) => path.split('/').pop() ?? ''),
     )
     expect(files.size).toBeGreaterThan(0)
-    for (const file of files) {
-      if (file.endsWith('.jpg')) expect(files).toContain(file.replace(/\.jpg$/, '.avif'))
-    }
-    for (const building of demoBuildings) {
-      const path = avifPath(building.imagePath)
-      if (path) expect(files).toContain(path.replace('/images/', ''))
-    }
+    const jpegs = [...files].filter((file) => file.endsWith('.jpg'))
+    const missingForJpegs = jpegs.filter((file) => !files.has(file.replace(/\.jpg$/, '.avif')))
+    expect(missingForJpegs).toEqual([])
+    const missingForBuildings = demoBuildings
+      .map((building) => avifPath(building.imagePath))
+      .filter((path): path is string => path !== null)
+      .filter((path) => !files.has(path.replace('/images/', '')))
+    expect(missingForBuildings).toEqual([])
   })
 })
