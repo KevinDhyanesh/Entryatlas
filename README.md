@@ -134,7 +134,7 @@ Without the CLI, run each file in `supabase/migrations/` in the Supabase SQL Edi
 
 To change the schema, add a new migration (`supabase migration new <name>`) and never edit one that has already been applied. Then regenerate `src/lib/database.types.ts` (`supabase gen types typescript --linked > src/lib/database.types.ts`); the data layer uses those types directly, so a column that no longer matches shows up as a type error.
 
-Each building's illustration (`image_path`) and icon (`icon`, one of the names in `src/data/buildings.ts`) come from the `buildings` table, so a new building needs no code change. Entrance features are matched by `feature_key` everywhere; to add one, add it to `src/data/features.ts` and `supabase/seed.sql` together (a unit test checks they agree).
+Each building's illustration (`image_path`) and icon (`icon`, one of the names in `src/data/buildings.ts`) come from the `buildings` table, so a new building needs no code change. For an illustration in `public/images/`, run `python3 scripts/optimize-images.py` so it gets its smaller AVIF copy. Entrance features are matched by `feature_key` everywhere; to add one, add it to `src/data/features.ts` and `supabase/seed.sql` together (a unit test checks they agree).
 
 **Existing project set up before migrations.** If your database was built by hand from the old `supabase/setup.sql` and the three `supabase/updates/` files, it already matches the migrations. Record them as applied instead of running them again:
 
@@ -166,7 +166,7 @@ The seed file contains fictional content only. It does not contain surveyed camp
 - Reading the directory needs no account. Accounts, managed by Supabase Auth, are needed only to suggest a correction or review reports. The browser app does not save passwords as readable text.
 - Reports and review decisions are stored in the shared Supabase database. In demo mode they stay in the browser's local storage instead.
 - Public submissions are pending until a reviewer acts. Accepting a report labels a detail **Reported**; it does not independently confirm the observation.
-- Only signed-in reviewers assigned in the database can view or change the shared report queue. Reviewer tools are on a separate page.
+- Only signed-in reviewers assigned in the database can view or change the shared report queue. Reviewer tools are on a separate page. [docs/review-workflow.md](docs/review-workflow.md) describes the review rules and [SECURITY.md](SECURITY.md) how reviewer access is granted and how to report a security problem.
 - The prototype does not include campus data collection, anti-spam controls, accessible-route planning, or live lift and entrance outage data.
 - It does not guarantee that an entrance or route is safe or usable for a particular visitor.
 - Illustrations and sample records must not be used to make decisions about a real campus visit.
@@ -198,7 +198,7 @@ src/
     useDirectory.ts          Loading the shared directory, search and building selection
     useDisplayPreferences.ts Theme and text size, saved in the browser
     useReviewInbox.ts        Submitting reports, the reviewer inbox and review actions
-    useRoute.ts              Hash routes (#/directory, #/login, #/signup, #/reviewer)
+    useRoute.ts              Hash routes (#/directory, #/building/<id>, #/login, #/signup, #/reviewer, #/my-reports)
   pages/
     DirectoryPage.tsx        Public campus directory
     ReviewerPage.tsx         Reviewer inbox
@@ -229,9 +229,10 @@ src/
     supabaseClient.ts        Supabase browser client
   styles.css                 Application styles and responsive behavior
 public/
-  images/                    Illustrative building images
-  entryatlas-logo.jpeg       Project logo
-  manus-routes.json          Preview route configuration
+  images/                    Illustrative building images: a JPEG and an AVIF copy of each
+  entryatlas-logo.jpeg       Project logo (full size, used in this README)
+  entryatlas-logo-small.webp Header logo
+  favicon.svg                Browser tab icon
 supabase/
   migrations/                Ordered schema migrations: tables, access rules, review workflow
   seed.sql                   Fictional sample records for local and test databases
@@ -239,9 +240,11 @@ supabase/
   config.toml                Supabase CLI settings
 scripts/
   test-db.sh                 Builds a throwaway database from the migrations and runs the pgTAP tests
+  optimize-images.py         Resizes building images and writes their AVIF copies
   supabase-shim.sql          The Supabase pieces (roles, auth.uid()) the tests need on plain PostgreSQL
 .github/workflows/ci.yml     Type check, lint, unit tests, build, and database tests on every PR
 docs/
+  review-workflow.md         Report and evidence states, and who can do what
   screenshots/               Current screenshots used in this README
   ui-redesign/, ui-refresh/  Before and after captures of each interface update
 ```
