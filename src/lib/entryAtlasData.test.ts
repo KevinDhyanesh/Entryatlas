@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FeatureChanges } from './entryAtlasData'
 
 // A small fake of the parts of the Supabase client that entryAtlasData uses.
 const fake = vi.hoisted(() => {
@@ -50,7 +51,7 @@ const fake = vi.hoisted(() => {
     calls,
     rpc,
     get channelHandler() { return state.channelHandler },
-    client: { from, rpc, channel, removeChannel: vi.fn(async () => 'ok') },
+    client: { from, rpc, channel, removeChannel: vi.fn<() => Promise<string>>(async () => 'ok') },
   }
 })
 
@@ -176,7 +177,7 @@ describe('applyFeatureRows', () => {
 describe('subscribeToSharedFeatureChanges', () => {
   it('gathers events for a moment and passes them on together', () => {
     vi.useFakeTimers()
-    const onChange = vi.fn()
+    const onChange = vi.fn<(changes: FeatureChanges) => void>()
     const unsubscribe = data.subscribeToSharedFeatureChanges(onChange)
     const emit = fake.channelHandler!
     emit({ eventType: 'UPDATE', new: rampRow })
