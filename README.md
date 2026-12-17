@@ -27,7 +27,7 @@ A campus entrance guide designed to help visitors, especially disabled visitors,
 
 ## App preview
 
-EntryAtlas uses a wayfinding-signage design taken from the signs visitors already follow around a campus. The building list is a dark directory board, a strip of yellow tactile-paving dots runs under the header, and each entrance opens with a sign-style plate. Reading text is set in Atkinson Hyperlegible Next, a typeface drawn for low-vision readers, and headings in a condensed Bricolage Grotesque.
+EntryAtlas uses a wayfinding-signage design borrowed from the signs visitors already follow around a campus. The building list is a dark directory board, a strip of yellow tactile-paving dots runs under the header, and each entrance opens with a sign-style plate. Reading text is set in Atkinson Hyperlegible Next, a typeface drawn for low-vision readers, and headings in a condensed Bricolage Grotesque.
 
 ![Campus directory on desktop: the dark building board on the left with North Library highlighted in yellow, and the North Library profile with its photo and entrance feature tiles on the right](docs/screenshots/directory-desktop.jpg)
 
